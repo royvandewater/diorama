@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="scene-version" content="SCENE_VERSION" />
     <title>diorama</title>
     <link rel="icon" href="data:," />
     <style>
@@ -29,6 +30,41 @@
           sans-serif;
         white-space: nowrap;
       }
+
+      .status {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        padding: 32px;
+        overflow: auto;
+        z-index: 1;
+        background: rgb(15 18 25 / 85%);
+        color: #fff;
+        font:
+          500 15px/1.5 system-ui,
+          sans-serif;
+      }
+
+      .status[hidden] {
+        display: none;
+      }
+
+      .status p,
+      .status pre {
+        max-width: 80ch;
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .status pre {
+        color: #ffb4a8;
+        font:
+          13px/1.5 ui-monospace,
+          monospace;
+      }
     </style>
     <script type="importmap">
       {
@@ -40,5 +76,7 @@
     </script>
     <script type="module" src="/viewer.js"></script>
   </head>
-  <body></body>
+  <body>
+    <div class="status" role="alert" hidden></div>
+  </body>
 </html>

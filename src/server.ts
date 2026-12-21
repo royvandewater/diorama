@@ -1,7 +1,14 @@
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { json } from "node:stream/consumers";
+import {
+  createRepairableScene,
+  errorReportSchema,
+  type Repair,
+  type RepairableScene,
+} from "./repairable-scene.ts";
 
 const html = "text/html; charset=utf-8";
 const javascript = "text/javascript; charset=utf-8";
@@ -17,13 +24,18 @@ const contentSecurityPolicy = [
 
 type Content = { type: string; body: string | Buffer };
 
-const readContent = async (pathname: string, code: string): Promise<Content | undefined> => {
+const readViewer = async (version: number): Promise<string> => {
+  const page = await readFile(new URL("./viewer/index.html", import.meta.url), "utf8");
+  return page.replace("SCENE_VERSION", String(version));
+};
+
+const readContent = async (
+  pathname: string,
+  scene: RepairableScene,
+): Promise<Content | undefined> => {
+  const { code, version } = scene.current();
   if (pathname === "/scene.js") return { type: javascript, body: code };
-  if (pathname === "/")
-    return {
-      type: html,
-      body: await readFile(new URL("./viewer/index.html", import.meta.url)),
-    };
+  if (pathname === "/") return { type: html, body: await readViewer(version) };
   if (pathname === "/viewer.js")
     return {
       type: javascript,
@@ -37,10 +49,36 @@ const readContent = async (pathname: string, code: string): Promise<Content | un
   return undefined;
 };
 
-export const serveScene = async (code: string): Promise<{ server: Server; url: string }> => {
+const answerErrorReport = async (
+  request: IncomingMessage,
+  response: ServerResponse,
+  scene: RepairableScene,
+): Promise<void> => {
+  if (request.headers.origin !== `http://localhost:${request.socket.localPort}`) {
+    response.writeHead(403).end();
+    return;
+  }
+  const report = errorReportSchema.safeParse(await json(request).catch(() => undefined));
+  if (!report.success) {
+    response.writeHead(400).end();
+    return;
+  }
+  response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+  response.end(JSON.stringify(scene.reportError(report.data)));
+};
+
+export const serveScene = async (
+  code: string,
+  repair: Repair,
+): Promise<{ server: Server; url: string }> => {
+  const scene = createRepairableScene(code, repair);
   const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
-    const content = await readContent(pathname, code).catch(() => undefined);
+    if (request.method === "POST" && pathname === "/errors") {
+      await answerErrorReport(request, response, scene);
+      return;
+    }
+    const content = await readContent(pathname, scene).catch(() => undefined);
     if (content === undefined) {
       response.writeHead(404).end();
       return;

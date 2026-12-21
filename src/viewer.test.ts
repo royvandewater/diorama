@@ -40,7 +40,9 @@ describe("viewer", () => {
   });
 
   beforeEach(async () => {
-    const served = await serveScene(code);
+    const served = await serveScene(code, async () => {
+      throw new Error("the scene needed a repair");
+    });
     server = served.server;
     page = await browser.newPage({ viewport: { width: 800, height: 600 } });
     errors = [];

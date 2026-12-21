@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { text } from "node:stream/consumers";
 import { z } from "zod";
-import { scenePrompt } from "./scene-prompt.ts";
+import { repairPrompt, scenePrompt } from "./scene-prompt.ts";
 
 const sceneSchema = z.object({ code: z.string().min(1) });
 
@@ -54,8 +54,8 @@ const parseJson = (output: string): unknown => {
   }
 };
 
-export const generateScene = async (directory: string): Promise<string> => {
-  const output = await askClaude(directory, scenePrompt);
+const requestScene = async (directory: string, prompt: string): Promise<string> => {
+  const output = await askClaude(directory, prompt);
   const response = responseSchema.safeParse(parseJson(output));
   assert(response.success, new Error(`Claude returned no scene: ${output.slice(0, 1000)}`));
   assert(
@@ -64,3 +64,9 @@ export const generateScene = async (directory: string): Promise<string> => {
   );
   return response.data.structured_output.code;
 };
+
+export const generateScene = (directory: string): Promise<string> =>
+  requestScene(directory, scenePrompt);
+
+export const repairScene = (directory: string, code: string, error: string): Promise<string> =>
+  requestScene(directory, repairPrompt(code, error));

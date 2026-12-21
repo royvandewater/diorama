@@ -35,6 +35,67 @@ const addLabel = (object, text, offset = [0, 0, 0]) => {
   return label;
 };
 
+const statusElement = document.querySelector(".status");
+const version = Number(document.querySelector('meta[name="scene-version"]').content);
+
+const showStatus = (message, details = []) => {
+  const heading = document.createElement("p");
+  heading.textContent = message;
+  const blocks = details.map((detail) => {
+    const block = document.createElement("pre");
+    block.textContent = detail;
+    return block;
+  });
+  statusElement.replaceChildren(heading, ...blocks);
+  statusElement.hidden = false;
+};
+
+const describeError = (error) => {
+  const summary = String(error);
+  const stack = error instanceof Error ? (error.stack ?? "") : "";
+  return stack.includes(summary) ? stack : `${summary}\n${stack}`.trim();
+};
+
+const reportError = async (error) => {
+  const response = await fetch("/errors", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ version, error }),
+  });
+  if (!response.ok) throw new Error(`diorama answered with status ${response.status}`);
+  return response.json();
+};
+
+const repair = async (error) => {
+  showStatus("This scene hit an error. Claude is fixing it, which can take a few minutes.", [
+    error,
+  ]);
+  let result = await reportError(error);
+  while (result.status === "repairing") {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    result = await reportError(error);
+  }
+  if (result.status === "repaired") window.location.reload();
+  else showFailure(error, result.reason);
+};
+
+const showFailure = (error, reason) =>
+  showStatus(
+    "This scene hit an error that could not be fixed. Run diorama again to retry, or add --regenerate for a new scene.",
+    reason ? [error, reason] : [error],
+  );
+
+let failed = false;
+const handleError = (thrown) => {
+  if (failed) return;
+  failed = true;
+  renderer.setAnimationLoop(null);
+  const error = describeError(thrown);
+  repair(error).catch((failure) => showFailure(error, describeError(failure)));
+};
+window.addEventListener("error", (event) => handleError(event.error ?? event.message));
+window.addEventListener("unhandledrejection", (event) => handleError(event.reason));
+
 const sceneUrl = "/scene.js";
 const { default: buildScene } = await import(sceneUrl);
 const animate = buildScene({ THREE, scene, camera, controls, addLabel });

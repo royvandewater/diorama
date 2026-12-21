@@ -1,10 +1,17 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+
+const prompt = readFileSync(0, "utf8");
+if (process.env.FAKE_CLAUDE_PROMPT_FILE !== undefined)
+  writeFileSync(process.env.FAKE_CLAUDE_PROMPT_FILE, prompt);
 
 if (process.env.FAKE_CLAUDE_ERROR !== undefined) {
   console.log(JSON.stringify({ is_error: true, result: process.env.FAKE_CLAUDE_ERROR }));
   process.exit(1);
 }
 
-const code = readFileSync("scene-from-claude.js", "utf8");
+const firstCode = readFileSync("scene-from-claude.js", "utf8");
+const code = prompt.includes(firstCode)
+  ? readFileSync("repaired-scene-from-claude.js", "utf8")
+  : firstCode;
 console.log(JSON.stringify({ is_error: false, result: "", structured_output: { code } }));

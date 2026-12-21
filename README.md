@@ -13,6 +13,8 @@ pnpm install
 
 The first run on a directory generates its scene and saves it in `~/Projects/diorama-scenes`. Later runs reopen the saved scene. Add `--regenerate` to replace it with a new one.
 
+If the scene fails in the viewer, Claude gets the error and the viewer reloads with the fixed scene. After three repairs, the viewer shows the error instead. Run `diorama` again to retry.
+
 Run `pnpm link --global` to get the `diorama` command. The tests use an installed Google Chrome.
 
 ## Planned features for the first version

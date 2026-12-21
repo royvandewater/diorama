@@ -2,7 +2,7 @@
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { generateScene } from "./generate-scene.ts";
+import { generateScene, repairScene } from "./generate-scene.ts";
 import { readSavedScene, saveScene } from "./saved-scenes.ts";
 import { serveScene } from "./server.ts";
 
@@ -16,6 +16,23 @@ const generateAndSaveScene = async (directory: string): Promise<string> => {
   const code = await generateScene(directory);
   await saveScene(directory, code);
   return code;
+};
+
+const repairAndSaveScene = async (
+  directory: string,
+  code: string,
+  error: string,
+): Promise<string> => {
+  console.error(`The scene failed, so Claude is fixing it.\n${error}`);
+  try {
+    const repairedCode = await repairScene(directory, code, error);
+    await saveScene(directory, repairedCode);
+    console.error("Claude returned a fixed scene.");
+    return repairedCode;
+  } catch (failure) {
+    console.error(`The repair failed: ${failure instanceof Error ? failure.message : failure}`);
+    throw failure;
+  }
 };
 
 const parseArguments = () => {
@@ -41,7 +58,9 @@ else {
     const code =
       (regenerate ? undefined : await readSavedScene(directory)) ??
       (await generateAndSaveScene(directory));
-    const { url } = await serveScene(code);
+    const { url } = await serveScene(code, (brokenCode, error) =>
+      repairAndSaveScene(directory, brokenCode, error),
+    );
     console.log(url);
   } catch (error) {
     fail(`diorama: ${error instanceof Error ? error.message : error}`, 1);

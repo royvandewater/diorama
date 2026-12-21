@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -210,6 +210,60 @@ describe("diorama", () => {
       it("serves a scene of that project", () => {
         expect(scene).toBe(otherCode);
       });
+    });
+  });
+
+  describe("when the viewer reports an error in the scene", () => {
+    const code = "export default () => { throw new Error(); };\n";
+    const repairedCode = "export default () => {};\n";
+    let project: string;
+    let promptFile: string;
+    let child: ChildProcess;
+    let url: string;
+
+    const reportError = async (): Promise<unknown> => {
+      const response = await fetch(new URL("/errors", url), {
+        method: "POST",
+        headers: { origin: url },
+        body: JSON.stringify({ version: 1, error: "Error: no such gear" }),
+      });
+      return response.json();
+    };
+
+    beforeEach(async () => {
+      project = await mkdtemp(join(tmpdir(), "diorama-project-"));
+      promptFile = join(home, "prompt.txt");
+      await writeFile(join(project, "scene-from-claude.js"), code);
+      await writeFile(join(project, "repaired-scene-from-claude.js"), repairedCode);
+      child = spawn(cli, [project], {
+        env: {
+          ...process.env,
+          HOME: home,
+          PATH: fakeClaudePath,
+          FAKE_CLAUDE_PROMPT_FILE: promptFile,
+        },
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      url = await firstLine(child);
+      await expect.poll(reportError, { timeout: 4000 }).toEqual({ status: "repaired" });
+    });
+
+    afterEach(async () => {
+      child.kill();
+      await rm(project, { recursive: true });
+    });
+
+    it("sends the error to Claude", async () => {
+      expect(await readFile(promptFile, "utf8")).toContain("Error: no such gear");
+    });
+
+    it("serves the scene Claude repaired", async () => {
+      const response = await fetch(new URL("/scene.js", url));
+      expect(await response.text()).toBe(repairedCode);
+    });
+
+    it("saves the repaired scene for the next run", async () => {
+      expect(await servedScene([project])).toBe(repairedCode);
     });
   });
 
