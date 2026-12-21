@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { json } from "node:stream/consumers";
+import { createGeneration, type Generate, type Generation } from "./generation.ts";
 import {
   createRepairableScene,
   errorReportSchema,
@@ -22,6 +23,8 @@ const contentSecurityPolicy = [
   "connect-src 'self'",
 ].join("; ");
 
+type Site = { scene?: RepairableScene; generation?: Generation };
+
 type Content = { type: string; body: string | Buffer };
 
 const readViewer = async (version: number): Promise<string> => {
@@ -29,13 +32,20 @@ const readViewer = async (version: number): Promise<string> => {
   return page.replace("SCENE_VERSION", String(version));
 };
 
+const readProgressPage = (): Promise<Buffer> =>
+  readFile(new URL("./viewer/progress.html", import.meta.url));
+
 const readContent = async (
   pathname: string,
-  scene: RepairableScene,
+  scene: RepairableScene | undefined,
 ): Promise<Content | undefined> => {
-  const { code, version } = scene.current();
-  if (pathname === "/scene.js") return { type: javascript, body: code };
-  if (pathname === "/") return { type: html, body: await readViewer(version) };
+  const current = scene?.current();
+  if (pathname === "/scene.js") return current && { type: javascript, body: current.code };
+  if (pathname === "/")
+    return {
+      type: html,
+      body: await (current ? readViewer(current.version) : readProgressPage()),
+    };
   if (/^\/[\w-]+\.js$/.test(pathname))
     return {
       type: javascript,
@@ -67,15 +77,16 @@ const answerErrorReport = async (
   response.end(JSON.stringify(scene.reportError(report.data)));
 };
 
-export const serveScene = async (
-  code: string,
-  repair: Repair,
-): Promise<{ server: Server; url: string }> => {
-  const scene = createRepairableScene(code, repair);
+const serve = async (site: Site): Promise<{ server: Server; url: string }> => {
   const server = createServer(async (request, response) => {
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
-    if (request.method === "POST" && pathname === "/errors") {
+    const { scene, generation } = site;
+    if (scene && request.method === "POST" && pathname === "/errors") {
       await answerErrorReport(request, response, scene);
+      return;
+    }
+    if (generation && pathname === "/progress") {
+      generation.follow(response);
       return;
     }
     const content = await readContent(pathname, scene).catch(() => undefined);
@@ -94,4 +105,32 @@ export const serveScene = async (
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
   return { server, url: `http://localhost:${port}` };
+};
+
+export const serveScene = (
+  code: string,
+  repair: Repair,
+): Promise<{ server: Server; url: string }> =>
+  serve({ scene: createRepairableScene(code, repair) });
+
+export const serveGeneration = async (
+  generate: Generate,
+  repair: Repair,
+): Promise<{ server: Server; url: string; finished: Promise<void> }> => {
+  const generation = createGeneration();
+  const site: Site = { generation };
+  const served = await serve(site);
+
+  const run = async (): Promise<void> => {
+    try {
+      site.scene = createRepairableScene(await generate(generation.report), repair);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      await generation.finish({ type: "failed", reason });
+      throw error;
+    }
+    await generation.finish({ type: "ready" });
+  };
+
+  return { ...served, finished: run() };
 };

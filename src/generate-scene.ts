@@ -1,14 +1,25 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { text } from "node:stream/consumers";
+import { realpath } from "node:fs/promises";
+import type { Readable } from "node:stream";
 import { z } from "zod";
+import { createClaudeStreamReader } from "./claude-stream.ts";
+import type { ReportProgress } from "./generation.ts";
 import { repairPrompt, scenePrompt } from "./scene-prompt.ts";
 
 const sceneSchema = z.object({ code: z.string().min(1) });
 
 const responseSchema = z.discriminatedUnion("is_error", [
-  z.object({ is_error: z.literal(true), result: z.string().nullish() }),
-  z.object({ is_error: z.literal(false), structured_output: sceneSchema }),
+  z.object({
+    type: z.literal("result"),
+    is_error: z.literal(true),
+    result: z.string().nullish(),
+  }),
+  z.object({
+    type: z.literal("result"),
+    is_error: z.literal(false),
+    structured_output: sceneSchema,
+  }),
 ]);
 
 const claudeArguments = [
@@ -20,12 +31,38 @@ const claudeArguments = [
   "--tools",
   "Read,Glob,Grep",
   "--output-format",
-  "json",
+  "stream-json",
+  "--verbose",
+  "--include-partial-messages",
   "--json-schema",
   JSON.stringify(z.toJSONSchema(sceneSchema, { target: "draft-7" })),
 ];
 
-const askClaude = async (directory: string, prompt: string): Promise<string> => {
+const readLines = async function* (stream: Readable): AsyncIterableIterator<string> {
+  let pending = "";
+  stream.setEncoding("utf8");
+  for await (const chunk of stream) {
+    const lines = (pending + chunk).split("\n");
+    pending = lines.pop() ?? "";
+    yield* lines;
+  }
+  if (pending !== "") yield pending;
+};
+
+const parseJson = (output: string): unknown => {
+  try {
+    return JSON.parse(output);
+  } catch {
+    return undefined;
+  }
+};
+
+const askClaude = async (
+  directory: string,
+  prompt: string,
+  report: ReportProgress,
+): Promise<string> => {
+  const readMessage = createClaudeStreamReader(await realpath(directory), report);
   const child = spawn("claude", claudeArguments, {
     cwd: directory,
     stdio: ["pipe", "pipe", "inherit"],
@@ -42,20 +79,24 @@ const askClaude = async (directory: string, prompt: string): Promise<string> => 
   });
   child.stdin.on("error", () => {});
   child.stdin.end(prompt);
-  const [output] = await Promise.all([text(child.stdout), spawned]);
-  return output;
+  const readLastLine = async (): Promise<string> => {
+    let lastLine = "";
+    for await (const line of readLines(child.stdout)) {
+      readMessage(parseJson(line));
+      lastLine = line;
+    }
+    return lastLine;
+  };
+  const [lastLine] = await Promise.all([readLastLine(), spawned]);
+  return lastLine;
 };
 
-const parseJson = (output: string): unknown => {
-  try {
-    return JSON.parse(output);
-  } catch {
-    return undefined;
-  }
-};
-
-const requestScene = async (directory: string, prompt: string): Promise<string> => {
-  const output = await askClaude(directory, prompt);
+const requestScene = async (
+  directory: string,
+  prompt: string,
+  report: ReportProgress,
+): Promise<string> => {
+  const output = await askClaude(directory, prompt, report);
   const response = responseSchema.safeParse(parseJson(output));
   assert(response.success, new Error(`Claude returned no scene: ${output.slice(0, 1000)}`));
   assert(
@@ -65,8 +106,8 @@ const requestScene = async (directory: string, prompt: string): Promise<string> 
   return response.data.structured_output.code;
 };
 
-export const generateScene = (directory: string): Promise<string> =>
-  requestScene(directory, scenePrompt);
+export const generateScene = (directory: string, report: ReportProgress): Promise<string> =>
+  requestScene(directory, scenePrompt, report);
 
 export const repairScene = (directory: string, code: string, error: string): Promise<string> =>
-  requestScene(directory, repairPrompt(code, error));
+  requestScene(directory, repairPrompt(code, error), () => {});

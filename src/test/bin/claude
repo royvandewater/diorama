@@ -1,12 +1,21 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const print = (message) => console.log(JSON.stringify(message));
+const printEvent = (event) => print({ type: "stream_event", event });
+const printContent = (content) =>
+  print({ type: "assistant", message: { role: "assistant", content: [content] } });
+const printToolUse = (name, input) => printContent({ type: "tool_use", id: "toolu_1", name, input });
 
 const prompt = readFileSync(0, "utf8");
 if (process.env.FAKE_CLAUDE_PROMPT_FILE !== undefined)
   writeFileSync(process.env.FAKE_CLAUDE_PROMPT_FILE, prompt);
 
+print({ type: "system", subtype: "init", cwd: process.cwd() });
+
 if (process.env.FAKE_CLAUDE_ERROR !== undefined) {
-  console.log(JSON.stringify({ is_error: true, result: process.env.FAKE_CLAUDE_ERROR }));
+  print({ type: "result", is_error: true, result: process.env.FAKE_CLAUDE_ERROR });
   process.exit(1);
 }
 
@@ -14,4 +23,30 @@ const firstCode = readFileSync("scene-from-claude.js", "utf8");
 const code = prompt.includes(firstCode)
   ? readFileSync("repaired-scene-from-claude.js", "utf8")
   : firstCode;
-console.log(JSON.stringify({ is_error: false, result: "", structured_output: { code } }));
+
+printEvent({ type: "content_block_start", index: 0, content_block: { type: "thinking" } });
+printToolUse("Glob", { pattern: "**/*.js" });
+printToolUse("Grep", { pattern: "queue", output_mode: "content" });
+printToolUse("Read", { file_path: join(process.cwd(), "scene-from-claude.js") });
+printContent({ type: "text", text: "I will build a clock." });
+printEvent({
+  type: "content_block_start",
+  index: 1,
+  content_block: { type: "tool_use", id: "toolu_2", name: "StructuredOutput", input: {} },
+});
+const escapedCode = JSON.stringify({ code }).replaceAll("☃", "\\u2603");
+for (const character of escapedCode)
+  printEvent({
+    type: "content_block_delta",
+    index: 1,
+    delta: { type: "input_json_delta", partial_json: character },
+  });
+printEvent({ type: "content_block_stop", index: 1 });
+printToolUse("StructuredOutput", { code });
+
+if (process.env.FAKE_CLAUDE_HANGS === undefined)
+  print({ type: "result", is_error: false, result: "", structured_output: { code } });
+else
+  setInterval(() => {
+    if (process.ppid === 1) process.exit();
+  }, 100);

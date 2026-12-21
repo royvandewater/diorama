@@ -3,17 +3,17 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { generateScene, repairScene } from "./generate-scene.ts";
+import type { ReportProgress } from "./generation.ts";
 import { readSavedScene, saveScene } from "./saved-scenes.ts";
-import { serveScene } from "./server.ts";
+import { serveGeneration, serveScene } from "./server.ts";
 
 const fail = (message: string, exitCode: number): never => {
   console.error(message);
   process.exit(exitCode);
 };
 
-const generateAndSaveScene = async (directory: string): Promise<string> => {
-  console.error(`Claude is reading ${directory} and building a scene. This takes a few minutes.`);
-  const code = await generateScene(directory);
+const generateAndSaveScene = async (directory: string, report: ReportProgress): Promise<string> => {
+  const code = await generateScene(directory, report);
   await saveScene(directory, code);
   return code;
 };
@@ -55,13 +55,22 @@ else {
     fail(`diorama: ${argument} is not a directory`, 2);
 
   try {
-    const code =
-      (regenerate ? undefined : await readSavedScene(directory)) ??
-      (await generateAndSaveScene(directory));
-    const { url } = await serveScene(code, (brokenCode, error) =>
-      repairAndSaveScene(directory, brokenCode, error),
-    );
-    console.log(url);
+    const repair = (brokenCode: string, error: string) =>
+      repairAndSaveScene(directory, brokenCode, error);
+    const savedCode = regenerate ? undefined : await readSavedScene(directory);
+    if (savedCode !== undefined) console.log((await serveScene(savedCode, repair)).url);
+    else {
+      const { url, finished } = await serveGeneration(
+        (report) => generateAndSaveScene(directory, report),
+        repair,
+      );
+      console.error(
+        `Claude is reading ${directory} and building a scene. This takes a few minutes. Open the URL to follow along.`,
+      );
+      console.log(url);
+      await finished;
+      console.error("The scene is ready.");
+    }
   } catch (error) {
     fail(`diorama: ${error instanceof Error ? error.message : error}`, 1);
   }

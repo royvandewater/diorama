@@ -39,14 +39,30 @@ const firstLine = async (child: ChildProcess): Promise<string> => {
   throw new Error("diorama exited without printing anything");
 };
 
+const sceneAt = async (url: string): Promise<string> => {
+  const getScene = () => fetch(new URL("/scene.js", url));
+  await expect.poll(async () => (await getScene()).status, { timeout: 4000 }).toBe(200);
+  return (await getScene()).text();
+};
+
+const progressAt = async function* (url: string): AsyncIterableIterator<unknown> {
+  const response = await fetch(new URL("/progress", url));
+  assert(response.body, new Error("diorama reported no progress"));
+  let pending = "";
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    const messages = (pending + chunk).split("\n\n");
+    pending = messages.pop() ?? "";
+    for (const message of messages) yield JSON.parse(message.replace(/^data: /, ""));
+  }
+};
+
 const servedScene = async (args: string[], env: Record<string, string> = {}): Promise<string> => {
   const child = spawn(cli, args, {
     env: { ...process.env, HOME: home, PATH: fakeClaudePath, ...env },
     stdio: ["ignore", "pipe", "ignore"],
   });
   try {
-    const response = await fetch(new URL("/scene.js", await firstLine(child)));
-    return await response.text();
+    return await sceneAt(await firstLine(child));
   } finally {
     child.kill();
   }
@@ -127,12 +143,61 @@ describe("diorama", () => {
     });
 
     it("serves the scene Claude wrote about that project", async () => {
-      const response = await fetch(new URL("/scene.js", line));
-      expect(await response.text()).toBe(code);
+      expect(await sceneAt(line)).toBe(code);
     });
 
     it("leaves the project untouched", async () => {
       expect(await readdir(project)).toEqual(["scene-from-claude.js"]);
+    });
+  });
+
+  describe("while Claude is still working on a project", () => {
+    let project: string;
+    let child: ChildProcess;
+    let url: string;
+    let progress: AsyncIterableIterator<unknown>;
+
+    beforeEach(async () => {
+      project = await mkdtemp(join(tmpdir(), "diorama-project-"));
+      await writeFile(join(project, "scene-from-claude.js"), 'export default () => "\\n☃";\n');
+      child = spawn(cli, [project], {
+        env: { ...process.env, HOME: home, PATH: fakeClaudePath, FAKE_CLAUDE_HANGS: "yes" },
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      url = await firstLine(child);
+      progress = progressAt(url);
+    });
+
+    afterEach(async () => {
+      child.kill();
+      await rm(project, { recursive: true });
+    });
+
+    it("has no scene yet", async () => {
+      expect((await fetch(new URL("/scene.js", url))).status).toBe(404);
+    });
+
+    it("reports what Claude reads and builds", async () => {
+      const events: unknown[] = [];
+      let code = "";
+      for await (const event of progress) {
+        const { type, text } = event as { type: string; text: string };
+        if (type === "code") code += text;
+        else events.push(event);
+        if (code.endsWith('☃";\n')) break;
+      }
+      expect({ events, code }).toEqual({
+        events: [
+          { type: "started", elapsedSeconds: expect.any(Number) },
+          { type: "thinking" },
+          { type: "activity", kind: "search", text: "**/*.js" },
+          { type: "activity", kind: "search", text: "queue" },
+          { type: "activity", kind: "read", text: "scene-from-claude.js" },
+          { type: "activity", kind: "note", text: "I will build a clock." },
+          { type: "code-started" },
+        ],
+        code: 'export default () => "\\n☃";\n',
+      });
     });
   });
 
@@ -245,6 +310,7 @@ describe("diorama", () => {
         stdio: ["ignore", "pipe", "ignore"],
       });
       url = await firstLine(child);
+      await sceneAt(url);
       await expect.poll(reportError, { timeout: 4000 }).toEqual({ status: "repaired" });
     });
 
