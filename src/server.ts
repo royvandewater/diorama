@@ -36,10 +36,10 @@ const readContent = async (
   const { code, version } = scene.current();
   if (pathname === "/scene.js") return { type: javascript, body: code };
   if (pathname === "/") return { type: html, body: await readViewer(version) };
-  if (pathname === "/viewer.js")
+  if (/^\/[\w-]+\.js$/.test(pathname))
     return {
       type: javascript,
-      body: await readFile(new URL("./viewer/viewer.js", import.meta.url)),
+      body: await readFile(new URL(`./viewer${pathname}`, import.meta.url)),
     };
   if (/^\/three\/(build|examples\/jsm)\/[\w./-]+\.js$/.test(pathname))
     return {

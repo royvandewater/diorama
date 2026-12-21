@@ -18,6 +18,7 @@
         position: absolute;
         inset: 0;
         pointer-events: none;
+        isolation: isolate;
       }
 
       .label {
@@ -31,6 +32,80 @@
         white-space: nowrap;
       }
 
+      [hidden] {
+        display: none !important;
+      }
+
+      .panel {
+        position: absolute;
+        z-index: 1;
+        box-sizing: border-box;
+        padding: 16px;
+        border-radius: 8px;
+        background: rgb(15 18 25 / 92%);
+        color: #fff;
+        font:
+          400 14px/1.5 system-ui,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+
+      .panel h2 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .panel p {
+        margin: 8px 0 0;
+        white-space: pre-line;
+      }
+
+      .details {
+        top: 16px;
+        right: 16px;
+        width: min(320px, calc(100% - 32px));
+        max-height: calc(100% - 32px);
+        overflow: auto;
+      }
+
+      .details header {
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .details ul {
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+        color: #b9c4d6;
+        font:
+          12px/1.7 ui-monospace,
+          monospace;
+      }
+
+      button {
+        padding: 5px 12px;
+        border: 1px solid rgb(255 255 255 / 25%);
+        border-radius: 6px;
+        background: rgb(40 48 64 / 92%);
+        color: #fff;
+        font:
+          500 13px/1.4 system-ui,
+          sans-serif;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: rgb(62 74 98 / 95%);
+      }
+
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
       .status {
         position: absolute;
         inset: 0;
@@ -39,16 +114,12 @@
         gap: 12px;
         padding: 32px;
         overflow: auto;
-        z-index: 1;
+        z-index: 2;
         background: rgb(15 18 25 / 85%);
         color: #fff;
         font:
           500 15px/1.5 system-ui,
           sans-serif;
-      }
-
-      .status[hidden] {
-        display: none;
       }
 
       .status p,
@@ -77,6 +148,14 @@
     <script type="module" src="/viewer.js"></script>
   </head>
   <body>
+    <aside class="details panel" hidden>
+      <header>
+        <h2></h2>
+        <button type="button">Close</button>
+      </header>
+      <p></p>
+      <ul></ul>
+    </aside>
     <div class="status" role="alert" hidden></div>
   </body>
 </html>

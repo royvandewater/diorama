@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { createParts } from "./parts.js";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -25,6 +26,7 @@ const resize = () => {
 };
 window.addEventListener("resize", resize);
 
+const labels = [];
 const addLabel = (object, text, offset = [0, 0, 0]) => {
   const element = document.createElement("div");
   element.className = "label";
@@ -32,8 +34,11 @@ const addLabel = (object, text, offset = [0, 0, 0]) => {
   const label = new CSS2DObject(element);
   label.position.set(...offset);
   object.add(label);
+  labels.push(label);
   return label;
 };
+
+const parts = createParts({ scene, camera, canvas: renderer.domElement, labels });
 
 const statusElement = document.querySelector(".status");
 const version = Number(document.querySelector('meta[name="scene-version"]').content);
@@ -98,7 +103,14 @@ window.addEventListener("unhandledrejection", (event) => handleError(event.reaso
 
 const sceneUrl = "/scene.js";
 const { default: buildScene } = await import(sceneUrl);
-const animate = buildScene({ THREE, scene, camera, controls, addLabel });
+const animate = buildScene({
+  THREE,
+  scene,
+  camera,
+  controls,
+  addLabel,
+  describePart: parts.describePart,
+});
 resize();
 
 const timer = new THREE.Timer();
@@ -106,6 +118,7 @@ renderer.setAnimationLoop((timestamp) => {
   timer.update(timestamp);
   animate?.(timer.getElapsed(), timer.getDelta());
   controls.update();
+  parts.update();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
 });
