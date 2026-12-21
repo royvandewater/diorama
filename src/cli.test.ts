@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,6 +11,16 @@ const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const fakeClaudeDirectory = fileURLToPath(new URL("./test/bin", import.meta.url));
 const fakeClaudePath = [fakeClaudeDirectory, process.env.PATH].join(delimiter);
 
+let home: string;
+
+beforeEach(async () => {
+  home = await mkdtemp(join(tmpdir(), "diorama-home-"));
+});
+
+afterEach(async () => {
+  await rm(home, { recursive: true });
+});
+
 type Result = { status: number | null; stdout: string; stderr: string };
 
 const run = (args: string[], env: Record<string, string> = {}): Promise<Result> =>
@@ -18,7 +28,7 @@ const run = (args: string[], env: Record<string, string> = {}): Promise<Result> 
     const child = execFile(
       cli,
       args,
-      { env: { ...process.env, PATH: fakeClaudePath, ...env } },
+      { env: { ...process.env, HOME: home, PATH: fakeClaudePath, ...env } },
       (_error, stdout, stderr) => resolve({ status: child.exitCode, stdout, stderr }),
     );
   });
@@ -27,6 +37,19 @@ const firstLine = async (child: ChildProcess): Promise<string> => {
   assert(child.stdout, new Error("diorama has no stdout"));
   for await (const line of createInterface({ input: child.stdout })) return line;
   throw new Error("diorama exited without printing anything");
+};
+
+const servedScene = async (args: string[], env: Record<string, string> = {}): Promise<string> => {
+  const child = spawn(cli, args, {
+    env: { ...process.env, HOME: home, PATH: fakeClaudePath, ...env },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  try {
+    const response = await fetch(new URL("/scene.js", await firstLine(child)));
+    return await response.text();
+  } finally {
+    child.kill();
+  }
 };
 
 describe("diorama", () => {
@@ -38,7 +61,23 @@ describe("diorama", () => {
     });
 
     it("prints its usage", () => {
-      expect(result.stderr).toBe("Usage: diorama <directory>\n");
+      expect(result.stderr).toBe("Usage: diorama [--regenerate] <directory>\n");
+    });
+
+    it("exits with status 2", () => {
+      expect(result.status).toBe(2);
+    });
+  });
+
+  describe("when run with an unknown option", () => {
+    let result: Result;
+
+    beforeEach(async () => {
+      result = await run(["--unknown", tmpdir()]);
+    });
+
+    it("prints its usage", () => {
+      expect(result.stderr).toContain("Usage: diorama [--regenerate] <directory>\n");
     });
 
     it("exits with status 2", () => {
@@ -72,7 +111,7 @@ describe("diorama", () => {
       project = await mkdtemp(join(tmpdir(), "diorama-project-"));
       await writeFile(join(project, "scene-from-claude.js"), code);
       child = spawn(cli, [project], {
-        env: { ...process.env, PATH: fakeClaudePath },
+        env: { ...process.env, HOME: home, PATH: fakeClaudePath },
         stdio: ["ignore", "pipe", "ignore"],
       });
       line = await firstLine(child);
@@ -94,6 +133,83 @@ describe("diorama", () => {
 
     it("leaves the project untouched", async () => {
       expect(await readdir(project)).toEqual(["scene-from-claude.js"]);
+    });
+  });
+
+  describe("when a project already has a scene", () => {
+    const code = "export default () => {};\n";
+    let project: string;
+
+    beforeEach(async () => {
+      project = await mkdtemp(join(tmpdir(), "diorama-project-"));
+      await writeFile(join(project, "scene-from-claude.js"), code);
+      await servedScene([project]);
+    });
+
+    afterEach(async () => {
+      await rm(project, { recursive: true });
+    });
+
+    describe("and diorama runs on it again", () => {
+      let scene: string;
+
+      beforeEach(async () => {
+        scene = await servedScene([project], { FAKE_CLAUDE_ERROR: "Claude was asked again" });
+      });
+
+      it("serves the saved scene without asking Claude", () => {
+        expect(scene).toBe(code);
+      });
+    });
+
+    describe("and diorama runs on it with --regenerate", () => {
+      const newCode = "export default () => () => {};\n";
+      let scene: string;
+
+      beforeEach(async () => {
+        await writeFile(join(project, "scene-from-claude.js"), newCode);
+        scene = await servedScene(["--regenerate", project]);
+      });
+
+      it("serves a new scene", () => {
+        expect(scene).toBe(newCode);
+      });
+
+      it("saves the new scene for the next run", async () => {
+        expect(await servedScene([project])).toBe(newCode);
+      });
+    });
+
+    describe("and regenerating it fails", () => {
+      beforeEach(async () => {
+        await run(["--regenerate", project], { FAKE_CLAUDE_ERROR: "Please run /login" });
+      });
+
+      it("keeps the saved scene", async () => {
+        expect(await servedScene([project])).toBe(code);
+      });
+    });
+
+    describe("and diorama runs on another project with the same name", () => {
+      const otherCode = "export default () => undefined;\n";
+      let parent: string;
+      let scene: string;
+
+      beforeEach(async () => {
+        parent = await mkdtemp(join(tmpdir(), "diorama-parent-"));
+        const other = join(parent, basename(project));
+        await mkdir(other);
+        await writeFile(join(other, "scene-from-claude.js"), otherCode);
+        scene = await servedScene([other]);
+      });
+
+      afterEach(async () => {
+        await rm(parent, { recursive: true });
+      });
+
+      it("serves a scene of that project", () => {
+        expect(scene).toBe(otherCode);
+      });
     });
   });
 
