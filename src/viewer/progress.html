@@ -1,1 +1,137 @@
-<!doctype html><title>diorama</title>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>diorama</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        height: 100vh;
+        margin: 0;
+        padding: 28px 32px 32px;
+        background: #0f1219;
+        color: #fff;
+        font:
+          400 14px/1.6 system-ui,
+          sans-serif;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 24px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+      }
+
+      [role="timer"] {
+        color: #b9c4d6;
+        font-variant-numeric: tabular-nums;
+      }
+
+      main {
+        display: flex;
+        flex: 1;
+        gap: 20px;
+        min-height: 0;
+      }
+
+      main > * {
+        flex: 1;
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 16px 20px;
+        overflow: auto;
+        border-radius: 8px;
+        background: #181d28;
+      }
+
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        color: #b9c4d6;
+        overflow-wrap: anywhere;
+      }
+
+      li code {
+        color: #fff;
+        font:
+          13px/1.6 ui-monospace,
+          monospace;
+      }
+
+      li.note {
+        margin: 8px 0;
+        color: #fff;
+        white-space: pre-line;
+      }
+
+      section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      section p {
+        margin: 0;
+        color: #b9c4d6;
+      }
+
+      pre {
+        flex: 1;
+        min-height: 0;
+        margin: 0;
+        overflow: auto;
+        font:
+          12px/1.6 ui-monospace,
+          monospace;
+      }
+
+      [role="alert"] {
+        margin: 0;
+        color: #ffb4a8;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      @media (max-width: 700px) {
+        main {
+          flex-direction: column;
+        }
+      }
+    </style>
+    <script type="module" src="/progress.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1 aria-live="polite">Claude is starting</h1>
+      <div role="timer"></div>
+    </header>
+    <p role="alert" hidden></p>
+    <main>
+      <div class="activity" role="log" aria-label="Activity"><ul></ul></div>
+      <section aria-label="Scene code" hidden>
+        <p></p>
+        <pre></pre>
+      </section>
+    </main>
+  </body>
+</html>

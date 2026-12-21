@@ -48,6 +48,8 @@ Then choose the visual form that explains this particular project best. It is yo
 
 Finally decide what the user should be able to do in the scene to understand the project, and build those interactions into it.
 
+The user follows along while you work. Once you have decided, say in two or three plain sentences which form you chose and why, and only then write the scene.
+
 ${sceneContract}`;
 
 export const repairPrompt = (code: string, error: string): string =>
