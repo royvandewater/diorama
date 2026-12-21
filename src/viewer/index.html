@@ -85,6 +85,43 @@
           monospace;
       }
 
+      .toolbar {
+        position: absolute;
+        z-index: 1;
+        top: 16px;
+        left: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: start;
+        gap: 8px;
+        max-width: calc(50% - 32px);
+      }
+
+      .walkthrough {
+        bottom: 16px;
+        left: 50%;
+        width: min(560px, calc(100% - 32px));
+        max-height: 40%;
+        overflow: auto;
+        transform: translateX(-50%);
+      }
+
+      .walkthrough .progress {
+        margin-bottom: 4px;
+        color: #b9c4d6;
+        font-size: 12px;
+      }
+
+      .walkthrough footer {
+        display: flex;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      .walkthrough footer button:last-child {
+        margin-left: auto;
+      }
+
       button {
         padding: 5px 12px;
         border: 1px solid rgb(255 255 255 / 25%);
@@ -148,6 +185,17 @@
     <script type="module" src="/viewer.js"></script>
   </head>
   <body>
+    <div class="toolbar"></div>
+    <section class="walkthrough panel" hidden>
+      <div class="progress"></div>
+      <h2></h2>
+      <p></p>
+      <footer>
+        <button type="button">Back</button>
+        <button type="button">Next</button>
+        <button type="button">Exit</button>
+      </footer>
+    </section>
     <aside class="details panel" hidden>
       <header>
         <h2></h2>

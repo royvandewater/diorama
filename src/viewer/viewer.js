@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { createCameraMoves } from "./camera-moves.js";
 import { createParts } from "./parts.js";
+import { createWalkthroughs } from "./walkthroughs.js";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -39,6 +41,19 @@ const addLabel = (object, text, offset = [0, 0, 0]) => {
 };
 
 const parts = createParts({ scene, camera, canvas: renderer.domElement, labels });
+
+const toolbar = document.querySelector(".toolbar");
+const addButton = (text, onPress) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", () => onPress());
+  toolbar.append(button);
+  return button;
+};
+
+const cameraMoves = createCameraMoves({ camera, controls });
+const walkthroughs = createWalkthroughs({ addButton, cameraMoves });
 
 const statusElement = document.querySelector(".status");
 const version = Number(document.querySelector('meta[name="scene-version"]').content);
@@ -110,13 +125,18 @@ const animate = buildScene({
   controls,
   addLabel,
   describePart: parts.describePart,
+  addWalkthrough: walkthroughs.addWalkthrough,
+  addButton,
 });
+cameraMoves.rememberHome();
 resize();
 
 const timer = new THREE.Timer();
 renderer.setAnimationLoop((timestamp) => {
   timer.update(timestamp);
   animate?.(timer.getElapsed(), timer.getDelta());
+  walkthroughs.update(timer.getDelta());
+  cameraMoves.update(timer.getDelta());
   controls.update();
   parts.update();
   renderer.render(scene, camera);
