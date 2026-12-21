@@ -1,0 +1,16 @@
+# diorama
+
+Point diorama at a directory containing an application or service, and it generates an interactive 3D representation of how that service works. It is a personal tool for understanding codebases: Claude Code reads the project, decides which visual form explains it best, and writes a custom Three.js scene for it, which diorama serves in a local web viewer.
+
+## Planned features for the first version
+
+- **One command:** run `diorama <directory>` to analyze a project and get a localhost URL for its scene.
+- **Any language or framework:** analysis runs through the Claude Code CLI (`claude -p`) with its existing login, so there are no language-specific parsers and no API key.
+- **A scene designed for each service:** Claude writes the Three.js code itself and is free to choose the visual form, whether that is an architecture map, a working machine, or something else.
+- **Interactions that fit the service:** beyond orbiting and zooming, each scene offers what makes sense for its subject, such as inspecting parts, playing flows step by step, or a guided tour.
+- **Automatic repair:** when a generated scene fails to load or run, the error goes back to Claude to fix.
+- **Saved scenes:** scenes are kept in `~/Projects/diorama-scenes`, keyed by project path, so they reopen instantly and the analyzed project is left untouched.
+
+## Planned stack
+
+TypeScript, pnpm, and Three.js.
