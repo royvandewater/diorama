@@ -23,9 +23,9 @@ What the viewer passes in:
 The viewer creates the renderer with antialiasing and shadow maps enabled, handles resizing, and runs the render loop.
 
 Requirements:
-- Label every meaningful part with addLabel, using the names the project itself uses. Keep labels to a few words and space the parts so that labels do not overlap from the starting camera position.
+- Label every meaningful part with addLabel, using the names the project itself uses. Use about 20 labels at most, keep each to a few words, and space the parts so that labels do not overlap from the starting camera position.
 - Add one title label with the project's name.
-- The starting camera position must show the whole scene, and the scene must look right from every side.
+- The starting camera position must show the whole scene and fill most of a 16:10 window with it, and the scene must look right from every side.
 - Use plain JavaScript with no imports, no network requests, and no external textures, fonts, or models. Build everything from THREE geometry and materials.
 - Do not touch the DOM, except to create an off-screen canvas for a texture.
 - Use motion only where it shows something about how the project works, such as data moving between parts.

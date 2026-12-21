@@ -2,6 +2,17 @@
 
 Point diorama at a directory containing an application or service, and it generates an interactive 3D representation of how that service works. It is a personal tool for understanding codebases: Claude Code reads the project, decides which visual form explains it best, and writes a custom Three.js scene for it, which diorama serves in a local web viewer.
 
+## Usage
+
+Requires Node 24, pnpm, and a logged-in Claude Code CLI.
+
+```bash
+pnpm install
+./src/cli.ts <directory>
+```
+
+Run `pnpm link --global` to get the `diorama` command. The tests use an installed Google Chrome.
+
 ## Planned features for the first version
 
 - **One command:** run `diorama <directory>` to analyze a project and get a localhost URL for its scene.
