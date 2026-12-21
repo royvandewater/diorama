@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+
+if (process.env.FAKE_CLAUDE_ERROR !== undefined) {
+  console.log(JSON.stringify({ is_error: true, result: process.env.FAKE_CLAUDE_ERROR }));
+  process.exit(1);
+}
+
+const code = readFileSync("scene-from-claude.js", "utf8");
+console.log(JSON.stringify({ is_error: false, result: "", structured_output: { code } }));
