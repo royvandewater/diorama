@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>diorama</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #111;
+      }
+
+      .labels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      .label {
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: rgb(15 18 25 / 80%);
+        color: #fff;
+        font:
+          500 13px/1.4 system-ui,
+          sans-serif;
+        white-space: nowrap;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/three/build/three.module.js",
+          "three/addons/": "/three/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="/viewer.js"></script>
+  </head>
+  <body></body>
+</html>

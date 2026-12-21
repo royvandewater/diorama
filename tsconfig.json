@@ -5,8 +5,6 @@
     "lib": ["esnext", "dom", "dom.iterable"],
     "strict": true,
     "noEmit": true,
-    "allowJs": true,
-    "checkJs": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
