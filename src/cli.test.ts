@@ -11,7 +11,7 @@ const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const fakeClaudeDirectory = fileURLToPath(new URL("./test/bin", import.meta.url));
 const fakeClaudePath = [fakeClaudeDirectory, process.env.PATH].join(delimiter);
 
-const usage = "Usage: diorama [--regenerate | --export <file>] <directory>\n";
+const usage = "Usage: diorama [--regenerate | --export <file>] <directory> [question]\n";
 
 let home: string;
 
@@ -96,6 +96,38 @@ describe("diorama", () => {
 
     it("prints its usage", () => {
       expect(result.stderr).toContain(usage);
+    });
+
+    it("exits with status 2", () => {
+      expect(result.status).toBe(2);
+    });
+  });
+
+  describe("when run with a question that is not quoted", () => {
+    let result: Result;
+
+    beforeEach(async () => {
+      result = await run([tmpdir(), "How", "are", "orders", "retried?"]);
+    });
+
+    it("prints its usage", () => {
+      expect(result.stderr).toBe(usage);
+    });
+
+    it("exits with status 2", () => {
+      expect(result.status).toBe(2);
+    });
+  });
+
+  describe("when run with a blank question", () => {
+    let result: Result;
+
+    beforeEach(async () => {
+      result = await run([tmpdir(), " "]);
+    });
+
+    it("prints its usage", () => {
+      expect(result.stderr).toBe(usage);
     });
 
     it("exits with status 2", () => {
@@ -340,6 +372,97 @@ describe("diorama", () => {
     });
   });
 
+  describe("when asked a question about a project that already has a scene", () => {
+    const question = "How are <failed> orders retried?";
+    const code = "export default () => {};\n";
+    const answerCode = "export default () => () => {};\n";
+    let project: string;
+    let promptFile: string;
+    let scene: string;
+
+    beforeEach(async () => {
+      project = await mkdtemp(join(tmpdir(), "diorama-project-"));
+      promptFile = join(home, "prompt.txt");
+      await writeFile(join(project, "scene-from-claude.js"), code);
+      await servedScene([project]);
+      await writeFile(join(project, "scene-from-claude.js"), answerCode);
+      scene = await servedScene([project, question], { FAKE_CLAUDE_PROMPT_FILE: promptFile });
+    });
+
+    afterEach(async () => {
+      await rm(project, { recursive: true });
+    });
+
+    it("sends the question to Claude", async () => {
+      expect(await readFile(promptFile, "utf8")).toContain(question);
+    });
+
+    it("serves a new scene", () => {
+      expect(scene).toBe(answerCode);
+    });
+
+    it("keeps the scene of the whole project", async () => {
+      expect(await servedScene([project], { FAKE_CLAUDE_ERROR: "Claude was asked again" })).toBe(
+        code,
+      );
+    });
+
+    describe("and asked the same question again", () => {
+      beforeEach(async () => {
+        scene = await servedScene([project, question], {
+          FAKE_CLAUDE_ERROR: "Claude was asked again",
+        });
+      });
+
+      it("serves the saved answer without asking Claude", () => {
+        expect(scene).toBe(answerCode);
+      });
+    });
+
+    describe("and asked another question", () => {
+      const otherCode = "export default () => undefined;\n";
+
+      beforeEach(async () => {
+        await writeFile(join(project, "scene-from-claude.js"), otherCode);
+        scene = await servedScene([project, "How are orders stored?"]);
+      });
+
+      it("serves a scene for that question", () => {
+        expect(scene).toBe(otherCode);
+      });
+    });
+
+    describe("and the answer is exported", () => {
+      let page: string;
+
+      beforeEach(async () => {
+        const file = join(home, "page.html");
+        await run(["--export", file, project, question]);
+        page = await readFile(file, "utf8");
+      });
+
+      it("writes a page named after the project and the question", () => {
+        expect(page).toContain(
+          `<title>${basename(project)} diorama: How are &lt;failed&gt; orders retried?</title>`,
+        );
+      });
+    });
+  });
+
+  describe("when exporting the answer to a question that was not asked before", () => {
+    let result: Result;
+
+    beforeEach(async () => {
+      result = await run(["--export", join(home, "page.html"), tmpdir(), "How does it work?"]);
+    });
+
+    it("asks to generate that scene first", () => {
+      expect(result.stderr).toBe(
+        `diorama: ${tmpdir()} has no saved scene for that question. Run diorama with it first.\n`,
+      );
+    });
+  });
+
   describe("when the viewer reports an error in the scene", () => {
     const code = "export default () => { throw new Error(); };\n";
     const repairedCode = "export default () => {};\n";
@@ -392,6 +515,57 @@ describe("diorama", () => {
 
     it("saves the repaired scene for the next run", async () => {
       expect(await servedScene([project])).toBe(repairedCode);
+    });
+  });
+
+  describe("when the viewer reports an error in the answer to a question", () => {
+    const question = "How are orders retried?";
+    const repairedCode = "export default () => {};\n";
+    let project: string;
+    let promptFile: string;
+    let child: ChildProcess;
+
+    beforeEach(async () => {
+      project = await mkdtemp(join(tmpdir(), "diorama-project-"));
+      promptFile = join(home, "prompt.txt");
+      await writeFile(
+        join(project, "scene-from-claude.js"),
+        "export default () => { throw new Error(); };\n",
+      );
+      await writeFile(join(project, "repaired-scene-from-claude.js"), repairedCode);
+      child = spawn(cli, [project, question], {
+        env: {
+          ...process.env,
+          HOME: home,
+          PATH: fakeClaudePath,
+          FAKE_CLAUDE_PROMPT_FILE: promptFile,
+        },
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      const url = await firstLine(child);
+      await sceneAt(url);
+      const reportError = async (): Promise<unknown> => {
+        const response = await fetch(new URL("/errors", url), {
+          method: "POST",
+          headers: { origin: url },
+          body: JSON.stringify({ version: 1, error: "Error: no such gear" }),
+        });
+        return response.json();
+      };
+      await expect.poll(reportError, { timeout: 4000 }).toEqual({ status: "repaired" });
+    });
+
+    afterEach(async () => {
+      child.kill();
+      await rm(project, { recursive: true });
+    });
+
+    it("sends the question to Claude with the error", async () => {
+      expect(await readFile(promptFile, "utf8")).toContain(question);
+    });
+
+    it("saves the repaired scene as the answer to that question", async () => {
+      expect(await servedScene([project, question])).toBe(repairedCode);
     });
   });
 

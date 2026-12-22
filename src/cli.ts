@@ -6,7 +6,7 @@ import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { generateScene, repairScene } from "./generate-scene.ts";
 import type { ReportProgress } from "./generation.ts";
-import { readSavedScene, saveScene } from "./saved-scenes.ts";
+import { readSavedScene, saveScene, type Subject } from "./saved-scenes.ts";
 import { serveGeneration, serveScene } from "./server.ts";
 import { createStandalonePage } from "./standalone-page.ts";
 
@@ -15,21 +15,21 @@ const fail = (message: string, exitCode: number): never => {
   process.exit(exitCode);
 };
 
-const generateAndSaveScene = async (directory: string, report: ReportProgress): Promise<string> => {
-  const code = await generateScene(directory, report);
-  await saveScene(directory, code);
+const generateAndSaveScene = async (subject: Subject, report: ReportProgress): Promise<string> => {
+  const code = await generateScene(subject, report);
+  await saveScene(subject, code);
   return code;
 };
 
 const repairAndSaveScene = async (
-  directory: string,
+  subject: Subject,
   code: string,
   error: string,
 ): Promise<string> => {
   console.error(`The scene failed, so Claude is fixing it.\n${error}`);
   try {
-    const repairedCode = await repairScene(directory, code, error);
-    await saveScene(directory, repairedCode);
+    const repairedCode = await repairScene(subject, code, error);
+    await saveScene(subject, repairedCode);
     console.error("Claude returned a fixed scene.");
     return repairedCode;
   } catch (failure) {
@@ -38,13 +38,20 @@ const repairAndSaveScene = async (
   }
 };
 
-const exportScene = async (directory: string, file: string): Promise<void> => {
-  const code = await readSavedScene(directory);
+const exportScene = async (subject: Subject, file: string): Promise<void> => {
+  const { directory, question } = subject;
+  const code = await readSavedScene(subject);
   assert(
     code !== undefined,
-    new Error(`${directory} has no saved scene. Run diorama on it first.`),
+    new Error(
+      question === undefined
+        ? `${directory} has no saved scene. Run diorama on it first.`
+        : `${directory} has no saved scene for that question. Run diorama with it first.`,
+    ),
   );
-  await writeFile(file, await createStandalonePage(code, `${basename(directory)} diorama`));
+  const projectTitle = `${basename(directory)} diorama`;
+  const title = question === undefined ? projectTitle : `${projectTitle}: ${question}`;
+  await writeFile(file, await createStandalonePage(code, title));
   console.log(file);
 };
 
@@ -58,35 +65,41 @@ const parseArguments = () => {
       allowPositionals: true,
     });
     assert(!(values.regenerate && values.export !== undefined));
+    assert(positionals.length <= 2);
+    const question = positionals[1]?.trim();
+    assert(question !== "");
     return {
       argument: positionals[0],
+      question,
       regenerate: values.regenerate,
       exportFile: values.export,
     };
   } catch {
-    return { argument: undefined, regenerate: false, exportFile: undefined };
+    return { argument: undefined, question: undefined, regenerate: false, exportFile: undefined };
   }
 };
 
-const { argument, regenerate, exportFile } = parseArguments();
-if (argument === undefined) fail("Usage: diorama [--regenerate | --export <file>] <directory>", 2);
+const { argument, question, regenerate, exportFile } = parseArguments();
+if (argument === undefined)
+  fail("Usage: diorama [--regenerate | --export <file>] <directory> [question]", 2);
 else {
   const directory = resolve(argument);
   if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory())
     fail(`diorama: ${argument} is not a directory`, 2);
 
+  const subject = { directory, question };
   try {
     if (exportFile !== undefined) {
-      await exportScene(directory, resolve(exportFile));
+      await exportScene(subject, resolve(exportFile));
       process.exit();
     }
     const repair = (brokenCode: string, error: string) =>
-      repairAndSaveScene(directory, brokenCode, error);
-    const savedCode = regenerate ? undefined : await readSavedScene(directory);
+      repairAndSaveScene(subject, brokenCode, error);
+    const savedCode = regenerate ? undefined : await readSavedScene(subject);
     if (savedCode !== undefined) console.log((await serveScene(savedCode, repair)).url);
     else {
       const { url, finished } = await serveGeneration(
-        (report) => generateAndSaveScene(directory, report),
+        (report) => generateAndSaveScene(subject, report),
         repair,
       );
       console.error(
