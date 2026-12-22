@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
 const moveSeconds = 1.2;
-const marginAroundFocus = 1.7;
+const marginAroundFocus = 1.35;
 const closestShareOfHomeDistance = 0.25;
+const partShareOfHomeDistance = 0.08;
 
 const boxAround = (object) => {
   const box = new THREE.Box3().setFromObject(object);
@@ -26,34 +27,58 @@ export const createCameraMoves = ({ camera, controls }) => {
     };
   };
 
-  const fittingDistance = (radius) => {
-    const vertical = THREE.MathUtils.degToRad(camera.fov) / 2;
-    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-    return (radius * marginAroundFocus) / Math.sin(Math.min(vertical, horizontal));
+  const cornersOf = ({ min, max }) =>
+    [min.x, max.x].flatMap((x) =>
+      [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new THREE.Vector3(x, y, z))),
+    );
+
+  const fittingDistance = (box, center, { right, up, back }, freeShare) => {
+    const slope = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const distances = cornersOf(box).map((corner) => {
+      const offset = corner.sub(center);
+      const across = Math.abs(offset.dot(right)) / (slope * camera.aspect);
+      const upward = Math.abs(offset.dot(up)) / (slope * freeShare);
+      return Math.max(across, upward) * marginAroundFocus + offset.dot(back);
+    });
+    return Math.max(...distances);
+  };
+
+  const axesFacing = (direction) => {
+    const [right, up, back] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    new THREE.Matrix4()
+      .lookAt(direction, new THREE.Vector3(), camera.up)
+      .extractBasis(right, up, back);
+    return { right, up, back };
   };
 
   controls.addEventListener("start", () => {
     move = undefined;
   });
 
+  const homeDistance = () => home.position.distanceTo(home.target);
+
   return {
     rememberHome: () => {
       home = { position: camera.position.clone(), target: controls.target.clone() };
     },
     goHome: () => start(home.position, home.target),
-    goTo: (box, from) => {
-      const sphere = box.getBoundingSphere(new THREE.Sphere());
-      const homeDistance = home.position.distanceTo(home.target);
-      const distance = THREE.MathUtils.clamp(
-        fittingDistance(sphere.radius),
-        homeDistance * closestShareOfHomeDistance,
-        homeDistance,
-      );
-      const direction =
+    withRoomForParts: (box) =>
+      box.isEmpty() ? box : box.clone().expandByScalar(homeDistance() * partShareOfHomeDistance),
+    goTo: (box, { from, coveredShare }) => {
+      const center = box.getCenter(new THREE.Vector3());
+      const axes = axesFacing(
         from === undefined
           ? home.position.clone().sub(home.target)
-          : new THREE.Vector3().fromArray(from);
-      start(direction.setLength(distance).add(sphere.center), sphere.center);
+          : new THREE.Vector3().fromArray(from),
+      );
+      const distance = THREE.MathUtils.clamp(
+        fittingDistance(box, center, axes, 1 - coveredShare),
+        homeDistance() * closestShareOfHomeDistance,
+        homeDistance(),
+      );
+      const halfHeight = distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const target = center.addScaledVector(axes.up, -halfHeight * coveredShare);
+      start(target.clone().addScaledVector(axes.back, distance), target);
     },
     update: (deltaSeconds) => {
       if (move === undefined) return;

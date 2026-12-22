@@ -8,9 +8,12 @@ export const createWalkthroughs = ({ addButton, cameraMoves, flows }) => {
   const [back, next, close] = panel.querySelectorAll("button");
   let current;
 
+  const shareCoveredByPanel = () =>
+    (window.innerHeight - panel.getBoundingClientRect().top) / window.innerHeight;
+
   const viewOf = (step) =>
     step.focus === undefined && step.flow !== undefined
-      ? flows.boxAroundRoute(step.flow)
+      ? cameraMoves.withRoomForParts(flows.boxAroundRoute(step.flow))
       : boxAroundAll(partsInFocus(step));
 
   const leaveStep = () => current?.walkthrough.steps[current.index].onLeave?.();
@@ -32,7 +35,7 @@ export const createWalkthroughs = ({ addButton, cameraMoves, flows }) => {
     step.onEnter?.();
     const view = viewOf(step);
     if (view.isEmpty()) cameraMoves.goHome();
-    else cameraMoves.goTo(view, step.from);
+    else cameraMoves.goTo(view, { from: step.from, coveredShare: shareCoveredByPanel() });
   };
 
   const stop = () => {

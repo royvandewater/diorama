@@ -13,7 +13,7 @@ pnpm install
 
 The first run on a directory generates its scene, which takes a few minutes, and saves it in `~/Projects/diorama-scenes`. Open the printed URL right away to watch what Claude reads and builds. The scene appears there when it is ready. Later runs reopen the saved scene. Add `--regenerate` to replace it with a new one.
 
-Drag to orbit and scroll to zoom. Each scene also has the interactions Claude chose for that project: click a part to see its purpose and source files, or use the buttons in the top left corner to play a walkthrough or try something out. Scenes saved before these interactions existed need `--regenerate` to get them.
+Drag to orbit and scroll to zoom. The first button in the top left corner starts a walkthrough of the project's main flow. Each step zooms in on the parts involved, plays what happens, and explains it, with buttons for the next and previous steps. Each scene also has the interactions Claude chose for that project: click a part to see its purpose and source files, or use the other buttons to play more walkthroughs or try something out. Scenes saved before these interactions existed need `--regenerate` to get them.
 
 If the scene fails in the viewer, Claude gets the error and the viewer reloads with the fixed scene. After three repairs, the viewer shows the error instead. Run `diorama` again to retry.
 

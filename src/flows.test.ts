@@ -286,10 +286,13 @@ describe("flows", () => {
         const flow = kit.flow({ item: packet, legs: [
           { name: "arrive", path: [[-30, 0, 0], [2, 0, 0]] },
           { name: "cross", path: [[2, 0, 0], [8, 0, 0]] },
+          { name: "leave", path: [[8, 0, 0], [38, 0, 0]] },
           { name: "work" },
         ] });
+        addLabel(yard, "Part at the end", [44.5, 0, 0]);
         addWalkthrough({ title: "Tour", steps: [
           { title: "Cross", text: "It crosses.", flow: flow.part("cross") },
+          { title: "Leave", text: "It leaves.", flow: flow.part("leave") },
           { title: "Work", text: "It works.", flow: flow.part("work") },
         ] });
       `);
@@ -307,7 +310,14 @@ describe("flows", () => {
       expect(width).toBeLessThan(800);
     });
 
+    it("leaves room for the parts at the ends of the route", async () => {
+      await clickButton("Next");
+      await page.waitForTimeout(1500);
+      expect(await positionOf("Part at the end")).toBeLessThan(800);
+    });
+
     it("shows the whole scene when nothing moves along a path", async () => {
+      await clickButton("Next");
       await clickButton("Next");
       await expect.poll(() => positionOf("Built"), { timeout: 4000 }).toBeCloseTo(400, -1);
     });

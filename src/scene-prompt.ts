@@ -16,9 +16,9 @@ What the viewer passes in:
 - controls: OrbitControls for that camera, already enabled and updated every frame. Set controls.target to the center of the scene.
 - addLabel(object, text, offset): shows readable text that always faces the viewer, attached to an Object3D. offset is an optional [x, y, z] in the object's local space, default [0, 0, 0]. It returns the label's Object3D.
 - describePart(object, { name, purpose, files }): makes an Object3D and everything inside it clickable, along with its labels. A click outlines the object and opens a panel with the name, the purpose in one to three plain sentences, and the source files as an array of paths relative to the project's root. Give only files you have seen in the project. Every instance of an InstancedMesh opens the same panel, so use separate objects for parts that need their own.
-- addWalkthrough({ title, steps }): adds a button with that title that starts a sequence of steps, with a panel of text and buttons to go back, go on, and exit. Use it to play a request or a job step by step, or to give a guided tour. Each step is { title, text, focus, from, flow, onEnter, onLeave, animate }, where only title and text are required:
-  - text: one to three plain sentences.
-  - focus: the Object3D the camera moves to. Without it the camera shows the whole scene from the starting position.
+- addWalkthrough({ title, steps }): adds a button with that title that starts a sequence of steps, with a panel of text and buttons to go back, go on, and exit. Every scene needs one for the main flow of the project, as described under the requirements. Each step is { title, text, focus, from, flow, onEnter, onLeave, animate }, where only title and text are required:
+  - text: a short paragraph of two or three plain sentences.
+  - focus: the Object3D the camera zooms in on, or an array of them to show several together. Without it the camera zooms in on the route that the step's flow takes, or shows the whole scene from the starting position if nothing moves along a path.
   - from: the direction [x, y, z] from the focus to the camera, in world space. Leave it out to look from the same direction as the starting position. Choose one that no other part blocks.
   - flow: a flow from kit.flow, or a part of one, that repeats while the step is shown. It needs no onEnter, onLeave, or animate: earlier legs are already done when the part starts, and everything is put back when the step is left.
   - onEnter() and onLeave(): only for changes that are not part of a flow. They change the scene for this step, such as lighting up a part. The user can go back and exit at any step, so onLeave must undo what onEnter and animate did, and onEnter must work whichever step came before.
@@ -66,7 +66,7 @@ It saves code, and it has no look of its own. Using it is optional, piece by pie
     reset: () => screen.write(["No orders"]),
   });
   addWalkthrough({ title: "Follow an order", steps: [
-    { title: "Send it", text: "...", focus: shop, flow: order.part("send") },
+    { title: "Send it", text: "...", flow: order.part("send") },
     { title: "Keep it", text: "...", focus: database, flow: order.part("store", "confirm") },
   ] });
   addButton("Place an order", order);
@@ -78,7 +78,9 @@ Requirements:
 - Label every meaningful part with addLabel, using the names the project itself uses. Use about 20 labels at most, keep each to a few words, and space the parts so that labels do not overlap from the starting camera position.
 - Add one title label with the project's name.
 - The starting camera position must show the whole scene and fill most of a 16:10 window with it, and the scene must look right from every side.
-- Offer the interactions that help someone understand this particular project, and leave out the ones that do not. Describe the parts if they stand for code someone may want to look up. Add a walkthrough if order matters, such as the path of a request, or if the scene needs a guide. Add a button if the project has a state or choice worth trying out.
+- Offer the interactions that help someone understand this particular project, and leave out the ones that do not. Describe the parts if they stand for code someone may want to look up. Add a button if the project has a state or choice worth trying out.
+- Always add a walkthrough of the main flow, before any other walkthrough or button, so that its button comes first. The main flow is what the project mostly exists to do, such as answering a request, running a job, or turning an input into an output, followed from what starts it to its result. If the project is a library or a set of tools, follow one typical use of it.
+- Give the main flow one step for each thing that happens, usually five to eight. Each step zooms in on the parts involved, plays the motion of that moment, and explains what happens there and why. Describe the whole flow once with kit.flow and give each step its part of it, so that most steps are only a title, a text, a flow, and sometimes a focus. Use that same flow for a button or constant motion instead of writing the motion again. Leave out focus when the route of the step already shows what matters, and give it when the step is about work inside a part.
 - While a walkthrough runs, stop or dim any constant motion that would distract from the current step. Flows that loop stop by themselves.
 - The viewer has its own buttons in the top left corner, part details on the right, and walkthrough text at the bottom. Do not build your own versions of these, and do not add your own pointer or keyboard listeners.
 - Use plain JavaScript with no imports, no network requests, and no external textures, fonts, or models. Build everything from the kit and from THREE geometry and materials.

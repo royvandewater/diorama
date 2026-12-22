@@ -353,6 +353,7 @@ describe("interactions", () => {
       await openWorking(`
         camera.position.set(0, 0, 40);
         const store = addBox(12, "Store label");
+        addLabel(scene, "Middle", [7.5, 0, 0]);
         addWalkthrough({
           title: "Tour",
           steps: [{ title: "Hand over", text: "The worker stores it.", focus: [worker, store] }],
@@ -367,26 +368,43 @@ describe("interactions", () => {
           timeout: 4000,
         })
         .toBeCloseTo(800, -1);
-      expect(await centerOf("Worker label")).toBeGreaterThan(0);
-      expect(await centerOf("Worker label")).toBeLessThan(300);
+      expect(await centerOf("Worker label")).toBeGreaterThan(80);
+      expect(await centerOf("Worker label")).toBeLessThan(200);
+    });
+
+    it("keeps them above the text", async () => {
+      const middleOfWindow = 300;
+      await page.waitForTimeout(1500);
+      const panel = await page.getByRole("region", { name: "Tour" }).boundingBox();
+      const label = await page.getByText("Middle").boundingBox();
+      const middle = (label?.y ?? 0) + (label?.height ?? 0) / 2;
+      expect(middle).toBeLessThan(middleOfWindow);
+      expect(middle).toBeCloseTo((panel?.y ?? 0) / 2, -1.5);
     });
   });
 
   describe("a walkthrough step about parts that span the scene", () => {
+    const queueLabelPosition = async (): Promise<number> => {
+      const box = await page.getByText("Queue label").boundingBox();
+      return (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    };
+    let positionAtHome: number;
+
     beforeEach(async () => {
       await openWorking(`
+        camera.position.set(0, 0, 8);
         addWalkthrough({
           title: "Tour",
           steps: [{ title: "Look", text: "Look at both.", focus: [queue, worker] }],
         });
       `);
+      positionAtHome = await queueLabelPosition();
       await page.getByRole("button", { name: "Tour" }).click();
       await page.waitForTimeout(1500);
     });
 
     it("does not move the camera farther away than the whole scene needs", async () => {
-      const box = await page.getByText("Queue label").boundingBox();
-      expect((box?.x ?? 0) + (box?.width ?? 0) / 2).toBeCloseTo(210, -1);
+      expect(await queueLabelPosition()).toBeCloseTo(positionAtHome, -1);
     });
   });
 
