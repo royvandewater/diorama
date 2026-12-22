@@ -41,6 +41,23 @@ const skipStage = (stage) => {
   stage.forEach(endLeg);
 };
 
+const pointsAlongPath = 24;
+
+const boxAroundRoute = ({ flow, first, last }) => {
+  const box = new THREE.Box3();
+  flow.stages
+    .slice(first, last + 1)
+    .flat()
+    .filter((leg) => leg.path !== undefined)
+    .forEach(({ item, path }) => {
+      item.parent?.updateWorldMatrix(true, false);
+      path.curve.getPoints(pointsAlongPath).forEach((point) => {
+        box.expandByPoint(item.parent === null ? point : item.parent.localToWorld(point));
+      });
+    });
+  return box;
+};
+
 const endOf = ({ wait, seconds }) => wait + seconds;
 
 const createRun = ({ flow, first, last }, { repeats }) => {
@@ -192,6 +209,7 @@ export const createFlows = ({ toPath, leaveWalkthrough }) => {
   return {
     flow,
     isFlow: (value) => playables.has(value),
+    boxAroundRoute: (playable) => boxAroundRoute(playables.get(playable)),
     showStep: (playable) => {
       stopEverything();
       touring = true;

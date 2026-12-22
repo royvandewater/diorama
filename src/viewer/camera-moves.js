@@ -4,6 +4,14 @@ const moveSeconds = 1.2;
 const marginAroundFocus = 1.7;
 const closestShareOfHomeDistance = 0.25;
 
+const boxAround = (object) => {
+  const box = new THREE.Box3().setFromObject(object);
+  return box.isEmpty() ? box.expandByPoint(object.getWorldPosition(new THREE.Vector3())) : box;
+};
+
+export const boxAroundAll = (objects) =>
+  objects.map(boxAround).reduce((box, other) => box.union(other), new THREE.Box3());
+
 export const createCameraMoves = ({ camera, controls }) => {
   let home;
   let move;
@@ -33,15 +41,13 @@ export const createCameraMoves = ({ camera, controls }) => {
       home = { position: camera.position.clone(), target: controls.target.clone() };
     },
     goHome: () => start(home.position, home.target),
-    goTo: (object, from) => {
-      const box = new THREE.Box3().setFromObject(object);
-      const sphere = box.isEmpty()
-        ? new THREE.Sphere(object.getWorldPosition(new THREE.Vector3()), 0)
-        : box.getBoundingSphere(new THREE.Sphere());
+    goTo: (box, from) => {
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
       const homeDistance = home.position.distanceTo(home.target);
-      const distance = Math.max(
+      const distance = THREE.MathUtils.clamp(
         fittingDistance(sphere.radius),
         homeDistance * closestShareOfHomeDistance,
+        homeDistance,
       );
       const direction =
         from === undefined

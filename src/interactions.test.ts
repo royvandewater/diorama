@@ -343,6 +343,53 @@ describe("interactions", () => {
     });
   });
 
+  describe("a walkthrough step about several parts", () => {
+    const centerOf = async (text: string): Promise<number> => {
+      const box = await page.getByText(text).boundingBox();
+      return (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    };
+
+    beforeEach(async () => {
+      await openWorking(`
+        camera.position.set(0, 0, 40);
+        const store = addBox(12, "Store label");
+        addWalkthrough({
+          title: "Tour",
+          steps: [{ title: "Hand over", text: "The worker stores it.", focus: [worker, store] }],
+        });
+      `);
+      await page.getByRole("button", { name: "Tour" }).click();
+    });
+
+    it("moves the camera to the middle of them and shows them all", async () => {
+      await expect
+        .poll(async () => (await centerOf("Worker label")) + (await centerOf("Store label")), {
+          timeout: 4000,
+        })
+        .toBeCloseTo(800, -1);
+      expect(await centerOf("Worker label")).toBeGreaterThan(0);
+      expect(await centerOf("Worker label")).toBeLessThan(300);
+    });
+  });
+
+  describe("a walkthrough step about parts that span the scene", () => {
+    beforeEach(async () => {
+      await openWorking(`
+        addWalkthrough({
+          title: "Tour",
+          steps: [{ title: "Look", text: "Look at both.", focus: [queue, worker] }],
+        });
+      `);
+      await page.getByRole("button", { name: "Tour" }).click();
+      await page.waitForTimeout(1500);
+    });
+
+    it("does not move the camera farther away than the whole scene needs", async () => {
+      const box = await page.getByText("Queue label").boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 0) / 2).toBeCloseTo(210, -1);
+    });
+  });
+
   describe("a scene with a button", () => {
     beforeEach(async () => {
       await openWorking(`

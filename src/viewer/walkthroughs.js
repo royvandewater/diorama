@@ -1,9 +1,17 @@
 import { assert } from "./assert.js";
+import { boxAroundAll } from "./camera-moves.js";
+
+const partsInFocus = ({ focus }) => (focus === undefined ? [] : [focus].flat());
 
 export const createWalkthroughs = ({ addButton, cameraMoves, flows }) => {
   const panel = document.querySelector(".walkthrough");
   const [back, next, close] = panel.querySelectorAll("button");
   let current;
+
+  const viewOf = (step) =>
+    step.focus === undefined && step.flow !== undefined
+      ? flows.boxAroundRoute(step.flow)
+      : boxAroundAll(partsInFocus(step));
 
   const leaveStep = () => current?.walkthrough.steps[current.index].onLeave?.();
 
@@ -22,8 +30,9 @@ export const createWalkthroughs = ({ addButton, cameraMoves, flows }) => {
     panel.hidden = false;
     flows.showStep(step.flow);
     step.onEnter?.();
-    if (step.focus === undefined) cameraMoves.goHome();
-    else cameraMoves.goTo(step.focus, step.from);
+    const view = viewOf(step);
+    if (view.isEmpty()) cameraMoves.goHome();
+    else cameraMoves.goTo(view, step.from);
   };
 
   const stop = () => {
@@ -51,10 +60,13 @@ export const createWalkthroughs = ({ addButton, cameraMoves, flows }) => {
     addWalkthrough: (walkthrough) => {
       const { title, steps } = walkthrough;
       assert(steps?.length > 0, new TypeError("addWalkthrough needs at least one step"));
-      steps.forEach(({ focus, flow }) => {
+      steps.forEach((step) => {
+        const { flow } = step;
         assert(
-          focus === undefined || focus?.isObject3D,
-          new TypeError("The focus of a walkthrough step must be a THREE.Object3D"),
+          partsInFocus(step).every((part) => part?.isObject3D),
+          new TypeError(
+            "The focus of a walkthrough step must be a THREE.Object3D or an array of them",
+          ),
         );
         assert(
           flow === undefined || flows.isFlow(flow),

@@ -270,6 +270,49 @@ describe("flows", () => {
     });
   });
 
+  describe("a walkthrough step with a flow and no focus", () => {
+    const positionOf = async (text: string): Promise<number> => {
+      const box = await page.getByText(text).boundingBox();
+      return (box?.x ?? 0) + (box?.width ?? 0) / 2;
+    };
+
+    beforeEach(async () => {
+      await openWorking(`
+        camera.position.set(0, 0, 60);
+        const yard = kit.group(scene, [10, 0, 0]);
+        yard.add(packet);
+        addLabel(yard, "Start", [2, 0, 0]);
+        addLabel(yard, "Finish line", [8, 0, 0]);
+        const flow = kit.flow({ item: packet, legs: [
+          { name: "arrive", path: [[-30, 0, 0], [2, 0, 0]] },
+          { name: "cross", path: [[2, 0, 0], [8, 0, 0]] },
+          { name: "work" },
+        ] });
+        addWalkthrough({ title: "Tour", steps: [
+          { title: "Cross", text: "It crosses.", flow: flow.part("cross") },
+          { title: "Work", text: "It works.", flow: flow.part("work") },
+        ] });
+      `);
+      await clickButton("Tour");
+    });
+
+    it("zooms in on the route of that part of the flow", async () => {
+      await expect
+        .poll(async () => (await positionOf("Start")) + (await positionOf("Finish line")), {
+          timeout: 4000,
+        })
+        .toBeCloseTo(800, -1);
+      const width = (await positionOf("Finish line")) - (await positionOf("Start"));
+      expect(width).toBeGreaterThan(150);
+      expect(width).toBeLessThan(800);
+    });
+
+    it("shows the whole scene when nothing moves along a path", async () => {
+      await clickButton("Next");
+      await expect.poll(() => positionOf("Built"), { timeout: 4000 }).toBeCloseTo(400, -1);
+    });
+  });
+
   describe("a flow that starts another flow when it ends", () => {
     beforeEach(async () => {
       await openWorking(`
