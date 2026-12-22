@@ -16,13 +16,14 @@ What the viewer passes in:
 - controls: OrbitControls for that camera, already enabled and updated every frame. Set controls.target to the center of the scene.
 - addLabel(object, text, offset): shows readable text that always faces the viewer, attached to an Object3D. offset is an optional [x, y, z] in the object's local space, default [0, 0, 0]. It returns the label's Object3D.
 - describePart(object, { name, purpose, files }): makes an Object3D and everything inside it clickable, along with its labels. A click outlines the object and opens a panel with the name, the purpose in one to three plain sentences, and the source files as an array of paths relative to the project's root. Give only files you have seen in the project. Every instance of an InstancedMesh opens the same panel, so use separate objects for parts that need their own.
-- addWalkthrough({ title, steps }): adds a button with that title that starts a sequence of steps, with a panel of text and buttons to go back, go on, and exit. Use it to play a request or a job step by step, or to give a guided tour. Each step is { title, text, focus, from, onEnter, onLeave, animate }, where only title and text are required:
+- addWalkthrough({ title, steps }): adds a button with that title that starts a sequence of steps, with a panel of text and buttons to go back, go on, and exit. Use it to play a request or a job step by step, or to give a guided tour. Each step is { title, text, focus, from, flow, onEnter, onLeave, animate }, where only title and text are required:
   - text: one to three plain sentences.
   - focus: the Object3D the camera moves to. Without it the camera shows the whole scene from the starting position.
   - from: the direction [x, y, z] from the focus to the camera, in world space. Leave it out to look from the same direction as the starting position. Choose one that no other part blocks.
-  - onEnter() and onLeave(): change the scene for this step, such as showing a message or lighting up a part. The user can go back and exit at any step, so onLeave must undo what onEnter and animate did, and onEnter must work whichever step came before.
+  - flow: a flow from kit.flow, or a part of one, that repeats while the step is shown. It needs no onEnter, onLeave, or animate: earlier legs are already done when the part starts, and everything is put back when the step is left.
+  - onEnter() and onLeave(): only for changes that are not part of a flow. They change the scene for this step, such as lighting up a part. The user can go back and exit at any step, so onLeave must undo what onEnter and animate did, and onEnter must work whichever step came before.
   - animate(secondsInStep, deltaSeconds): called every frame during the step. Loop short motions so that they can still be seen after the text is read.
-- addButton(text, onPress): adds a button for anything else the user can do, such as switching between two modes or making a part fail. It returns the button element, and you can set its textContent when its meaning changes.
+- addButton(text, onPress): adds a button for anything else the user can do, such as switching between two modes or making a part fail. onPress is a function, or a flow from kit.flow to play once. It returns the button element, and you can set its textContent when its meaning changes.
 
 - kit: short ways to write what most scenes need, described below.
 
@@ -44,7 +45,32 @@ It saves code, and it has no look of its own. Using it is optional, piece by pie
 - kit.surface(parent, [width, height], { position, lines, background, color, textSize, font, align, twoSided }): a flat surface with text, for screens, signs, plates, and printed pages. It faces +z: rotate it to face elsewhere. It returns a Mesh with two more functions:
   - surface.write(lines): replaces the text. Each line is a string or { text, color, size, bold }. Long lines wrap, and the text shrinks if it does not all fit. textSize and size are heights in scene units. Text starts at the top left, or is centered both ways with align: "center". Writing the same lines again costs nothing, so it is safe in animate.
   - surface.draw((context, width, height) => { ... }): draws anything else on its canvas, such as a chart or an interface, with sizes in pixels. The longest side is 1024 pixels. It redraws on every call, so call it only when something changed.
-For motion, THREE.MathUtils already has clamp, lerp, and smoothstep(time, start, end), which gives an eased 0 to 1 between two times.
+- kit.flow({ item, legs, reset }): describes once how a message or item goes from part to part. Walkthrough steps, buttons, and constant motion can then all play it, so do not write timelines, timers, or state for this in animate. Legs run one after another. An array inside legs holds legs that run at the same time. Each leg is { name, item, path, back, turn, seconds, wait, stay, onStart, onEnd, during }, all optional:
+  - path: a kit.path or its array of points, in the coordinates of the item's parent. The item moves along it, easing in and out, or from its end to its start with back: true. turn: true points its +z side along the path. Without a path, the leg is time for work inside a part.
+  - item: the Object3D that moves, by default the item of the flow. Items are hidden except during their own legs. stay: true keeps the item where it arrived until the flow starts over.
+  - seconds: how long the leg takes, default 1.5. wait: seconds before it starts, to stagger legs that run at the same time.
+  - during(progress): called every frame of the leg with an eased 0 to 1, for anything else that changes. It always gets 0 when the flow starts over and 1 when the leg ends, so set values from progress instead of adding to them.
+  - onStart() and onEnd(): change something at once, such as the text on a screen. reset() of the flow must undo what they do. It runs every time the flow starts over.
+  It returns a flow with:
+  - flow.part(first, last): the legs from the one named first through the one named last, or only the first. It can be used wherever a flow can.
+  - flow.play(): plays it once, for a button that also does something else. It closes a running walkthrough, so use the flow of a step there.
+  - flow.loop(): repeats it whenever no walkthrough or other flow is playing.
+  For example:
+  const order = kit.flow({
+    item: packet,
+    legs: [
+      { name: "send", path: toShop },
+      { name: "store", item: record, path: [[4, 1, 0], [4, 1, -5]], stay: true, onEnd: () => screen.write(["1 order"]) },
+      { name: "confirm", path: toShop, back: true },
+    ],
+    reset: () => screen.write(["No orders"]),
+  });
+  addWalkthrough({ title: "Follow an order", steps: [
+    { title: "Send it", text: "...", focus: shop, flow: order.part("send") },
+    { title: "Keep it", text: "...", focus: database, flow: order.part("store", "confirm") },
+  ] });
+  addButton("Place an order", order);
+For other motion, THREE.MathUtils already has clamp, lerp, and smoothstep(time, start, end), which gives an eased 0 to 1 between two times.
 
 The viewer creates the renderer with antialiasing and shadow maps enabled, handles resizing, and runs the render loop.
 
@@ -53,7 +79,7 @@ Requirements:
 - Add one title label with the project's name.
 - The starting camera position must show the whole scene and fill most of a 16:10 window with it, and the scene must look right from every side.
 - Offer the interactions that help someone understand this particular project, and leave out the ones that do not. Describe the parts if they stand for code someone may want to look up. Add a walkthrough if order matters, such as the path of a request, or if the scene needs a guide. Add a button if the project has a state or choice worth trying out.
-- While a walkthrough runs, stop or dim any constant motion that would distract from the current step.
+- While a walkthrough runs, stop or dim any constant motion that would distract from the current step. Flows that loop stop by themselves.
 - The viewer has its own buttons in the top left corner, part details on the right, and walkthrough text at the bottom. Do not build your own versions of these, and do not add your own pointer or keyboard listeners.
 - Use plain JavaScript with no imports, no network requests, and no external textures, fonts, or models. Build everything from the kit and from THREE geometry and materials.
 - Do not touch the DOM, except to create an off-screen canvas for a texture that kit.surface cannot make, and to set the text of buttons from addButton.

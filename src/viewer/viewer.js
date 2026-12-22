@@ -48,14 +48,21 @@ const addButton = (text, onPress) => {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = text;
-  button.addEventListener("click", () => onPress());
+  button.addEventListener("click", () => {
+    if (flows.isFlow(onPress)) onPress.play();
+    else onPress();
+  });
   toolbar.append(button);
   return button;
 };
 
-const { kit, update: updateKit } = createKit(scene);
+const {
+  kit,
+  flows,
+  update: updateKit,
+} = createKit(scene, { leaveWalkthrough: () => walkthroughs.stop() });
 const cameraMoves = createCameraMoves({ camera, controls });
-const walkthroughs = createWalkthroughs({ addButton, cameraMoves });
+const walkthroughs = createWalkthroughs({ addButton, cameraMoves, flows });
 
 const statusElement = document.querySelector(".status");
 const version = Number(document.querySelector('meta[name="scene-version"]').content);

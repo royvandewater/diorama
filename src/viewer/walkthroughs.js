@@ -1,6 +1,6 @@
 import { assert } from "./assert.js";
 
-export const createWalkthroughs = ({ addButton, cameraMoves }) => {
+export const createWalkthroughs = ({ addButton, cameraMoves, flows }) => {
   const panel = document.querySelector(".walkthrough");
   const [back, next, close] = panel.querySelectorAll("button");
   let current;
@@ -20,6 +20,7 @@ export const createWalkthroughs = ({ addButton, cameraMoves }) => {
     back.disabled = index === 0;
     next.textContent = isLast ? "Finish" : "Next";
     panel.hidden = false;
+    flows.showStep(step.flow);
     step.onEnter?.();
     if (step.focus === undefined) cameraMoves.goHome();
     else cameraMoves.goTo(step.focus, step.from);
@@ -29,6 +30,7 @@ export const createWalkthroughs = ({ addButton, cameraMoves }) => {
     if (current === undefined) return;
     leaveStep();
     current = undefined;
+    flows.endWalkthrough();
     panel.hidden = true;
     cameraMoves.goHome();
   };
@@ -45,15 +47,20 @@ export const createWalkthroughs = ({ addButton, cameraMoves }) => {
   });
 
   return {
+    stop,
     addWalkthrough: (walkthrough) => {
       const { title, steps } = walkthrough;
       assert(steps?.length > 0, new TypeError("addWalkthrough needs at least one step"));
-      steps.forEach(({ focus }) =>
+      steps.forEach(({ focus, flow }) => {
         assert(
           focus === undefined || focus?.isObject3D,
           new TypeError("The focus of a walkthrough step must be a THREE.Object3D"),
-        ),
-      );
+        );
+        assert(
+          flow === undefined || flows.isFlow(flow),
+          new TypeError("The flow of a walkthrough step must come from kit.flow"),
+        );
+      });
       addButton(title, () => {
         enterStep(walkthrough, 0);
         next.focus();
