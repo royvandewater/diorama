@@ -65,7 +65,9 @@ const cameraMoves = createCameraMoves({ camera, controls });
 const walkthroughs = createWalkthroughs({ addButton, cameraMoves, flows });
 
 const statusElement = document.querySelector(".status");
-const version = Number(document.querySelector('meta[name="scene-version"]').content);
+const sceneVersion = document.querySelector('meta[name="scene-version"]').content;
+const standalone = sceneVersion === "standalone";
+const version = Number(sceneVersion);
 
 const showStatus = (message, details = []) => {
   const heading = document.createElement("p");
@@ -120,13 +122,16 @@ const handleError = (thrown) => {
   failed = true;
   renderer.setAnimationLoop(null);
   const error = describeError(thrown);
+  if (standalone) {
+    showStatus("This scene hit an error.", [error]);
+    return;
+  }
   repair(error).catch((failure) => showFailure(error, describeError(failure)));
 };
 window.addEventListener("error", (event) => handleError(event.error ?? event.message));
 window.addEventListener("unhandledrejection", (event) => handleError(event.reason));
 
-const sceneUrl = "/scene.js";
-const { default: buildScene } = await import(sceneUrl);
+const { default: buildScene } = await import("/scene.js");
 const animate = buildScene({
   THREE,
   scene,

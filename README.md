@@ -19,6 +19,14 @@ If the scene fails in the viewer, Claude gets the error and the viewer reloads w
 
 Scenes can use a shared kit from `src/viewer/kit.js` for shapes and materials, paths with things moving along them, surfaces with text, and flows. A flow describes once how a message or item goes from part to part, and walkthrough steps, buttons, and looping motion can all play it. Saved scenes call the kit of the installed version, so changes to it must keep them working.
 
+To share a scene, export the saved scene as a single HTML file:
+
+```bash
+./src/cli.ts --export scene.html <directory>
+```
+
+The file contains the scene, the viewer, and Three.js, so it opens without diorama or a network connection. It has the same interactions, but Claude cannot repair errors in it. It includes everything the scene says about the project, so check it before sharing.
+
 Run `pnpm link --global` to get the `diorama` command. The tests use an installed Google Chrome.
 
 ## Planned features for the first version
