@@ -84,25 +84,34 @@
         white-space: pre-line;
       }
 
-      section {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
+      main > section {
+        position: relative;
+        flex: 3;
+        padding: 0;
+        overflow: hidden;
       }
 
-      section p {
-        margin: 0;
-        color: #b9c4d6;
+      canvas {
+        position: absolute;
+        inset: 0;
       }
 
-      pre {
-        flex: 1;
-        min-height: 0;
-        margin: 0;
-        overflow: auto;
+      .labels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        isolation: isolate;
+      }
+
+      .label {
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: rgb(15 18 25 / 80%);
+        color: #fff;
         font:
-          12px/1.6 ui-monospace,
-          monospace;
+          500 13px/1.4 system-ui,
+          sans-serif;
+        white-space: nowrap;
       }
 
       [role="alert"] {
@@ -118,6 +127,14 @@
         }
       }
     </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/three/build/three.module.js",
+          "three/addons/": "/three/examples/jsm/"
+        }
+      }
+    </script>
     <script type="module" src="/progress.js"></script>
   </head>
   <body>
@@ -128,10 +145,7 @@
     <p role="alert" hidden></p>
     <main>
       <div class="activity" role="log" aria-label="Activity"><ul></ul></div>
-      <section aria-label="Scene code" hidden>
-        <p></p>
-        <pre></pre>
-      </section>
+      <section aria-label="Scene so far" hidden></section>
     </main>
   </body>
 </html>

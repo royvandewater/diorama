@@ -138,6 +138,8 @@ export const scenePrompt = (question: string | undefined): string =>
 
 The user follows along while you work. Once you have decided, say in two or three plain sentences which form you chose and why, and only then write the scene.
 
+While you write the code, the user watches the scene grow: the viewer runs the statements finished so far, again and again. So set the background, the lights, the camera, and controls.target first, with the camera already placed for the complete scene. Then build one part at a time, each with its label, and define every helper before the first statement that uses it. Add flows, walkthroughs, and buttons last.
+
 ${sceneContract(requirementsFor(question))}`;
 
 const repairSubject = (question: string | undefined): string =>

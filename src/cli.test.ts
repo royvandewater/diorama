@@ -227,7 +227,10 @@ describe("diorama", () => {
 
     beforeEach(async () => {
       project = await mkdtemp(join(tmpdir(), "diorama-project-"));
-      await writeFile(join(project, "scene-from-claude.js"), 'export default () => "\\n☃";\n');
+      await writeFile(
+        join(project, "scene-from-claude.js"),
+        'export default () => {\n  const name = "\\n☃";\n};\n',
+      );
       child = spawn(cli, [project], {
         env: { ...process.env, HOME: home, PATH: fakeClaudePath, FAKE_CLAUDE_HANGS: "yes" },
         stdio: ["ignore", "pipe", "ignore"],
@@ -247,25 +250,29 @@ describe("diorama", () => {
 
     it("reports what Claude reads and builds", async () => {
       const events: unknown[] = [];
-      let code = "";
       for await (const event of progress) {
-        const { type, text } = event as { type: string; text: string };
-        if (type === "code") code += text;
-        else events.push(event);
-        if (code.endsWith('☃";\n')) break;
+        events.push(event);
+        if ((event as { type: string; version?: number }).version === 2) break;
       }
-      expect({ events, code }).toEqual({
-        events: [
-          { type: "started", elapsedSeconds: expect.any(Number) },
-          { type: "thinking" },
-          { type: "activity", kind: "search", text: "**/*.js" },
-          { type: "activity", kind: "search", text: "queue" },
-          { type: "activity", kind: "read", text: "scene-from-claude.js" },
-          { type: "activity", kind: "note", text: "I will build a clock." },
-          { type: "code-started" },
-        ],
-        code: 'export default () => "\\n☃";\n',
-      });
+      expect(events).toEqual([
+        { type: "started", elapsedSeconds: expect.any(Number) },
+        { type: "thinking" },
+        { type: "activity", kind: "search", text: "**/*.js" },
+        { type: "activity", kind: "search", text: "queue" },
+        { type: "activity", kind: "read", text: "scene-from-claude.js" },
+        { type: "activity", kind: "note", text: "I will build a clock." },
+        { type: "code-started" },
+        { type: "draft", version: 1 },
+        { type: "draft", version: 2 },
+      ]);
+    });
+
+    it("serves the finished part of the scene", async () => {
+      for await (const event of progress)
+        if ((event as { type: string; version?: number }).version === 2) break;
+      expect(await (await fetch(new URL("/draft.js", url))).text()).toBe(
+        'export default () => {\n  const name = "\\n☃";\n}',
+      );
     });
   });
 

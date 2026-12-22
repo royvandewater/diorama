@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { createCameraMoves } from "./camera-moves.js";
 import { createKit } from "./kit.js";
+import { createLabel } from "./labels.js";
 import { createParts } from "./parts.js";
 import { createWalkthroughs } from "./walkthroughs.js";
 
@@ -30,13 +31,8 @@ const resize = () => {
 window.addEventListener("resize", resize);
 
 const labels = [];
-const addLabel = (object, text, offset = [0, 0, 0]) => {
-  const element = document.createElement("div");
-  element.className = "label";
-  element.textContent = text;
-  const label = new CSS2DObject(element);
-  label.position.set(...offset);
-  object.add(label);
+const addLabel = (object, text, offset) => {
+  const label = createLabel(object, text, offset);
   labels.push(label);
   return label;
 };

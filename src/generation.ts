@@ -1,4 +1,5 @@
 import type { ServerResponse } from "node:http";
+import { createDraft } from "./draft.ts";
 
 export type Progress =
   | { type: "thinking" }
@@ -6,7 +7,11 @@ export type Progress =
   | { type: "code-started" }
   | { type: "code"; text: string };
 
+type DraftReady = { type: "draft"; version: number };
+
 type Outcome = { type: "ready" } | { type: "failed"; reason: string };
+
+type Published = Exclude<Progress, { type: "code" }> | DraftReady | Outcome;
 
 export type ReportProgress = (progress: Progress) => void;
 
@@ -14,6 +19,7 @@ export type Generate = (report: ReportProgress) => Promise<string>;
 
 export type Generation = {
   report: ReportProgress;
+  draft: () => string | undefined;
   follow: (response: ServerResponse) => void;
   finish: (outcome: Outcome) => Promise<void>;
 };
@@ -28,17 +34,29 @@ const endResponse = (response: ServerResponse): Promise<void> =>
 
 export const createGeneration = (): Generation => {
   const startedAt = performance.now();
-  const history: (Progress | Outcome)[] = [];
+  const history: Published[] = [];
   const followers = new Set<ServerResponse>();
   let finished = false;
+  let draft = createDraft();
+  let version = 0;
 
-  const publish = (event: Progress | Outcome): void => {
+  const publish = (event: Published): void => {
     history.push(event);
     for (const follower of followers) follower.write(format(event));
   };
 
   return {
-    report: publish,
+    report: (progress) => {
+      if (progress.type === "code") {
+        if (!draft.append(progress.text)) return;
+        version += 1;
+        publish({ type: "draft", version });
+        return;
+      }
+      if (progress.type === "code-started") draft = createDraft();
+      publish(progress);
+    },
+    draft: () => draft.code(),
     follow: (response) => {
       const elapsedSeconds = (performance.now() - startedAt) / 1000;
       response.writeHead(200, {
