@@ -95,8 +95,8 @@ describe("kit", () => {
     it("are all explained to Claude", async () => {
       const names = (await result()) as string[];
       expect(names.length).toBeGreaterThan(0);
-      expect(names.filter((name) => !scenePrompt.includes(name))).toEqual([]);
-      expect(names.filter((name) => !repairPrompt("", "").includes(name))).toEqual([]);
+      expect(names.filter((name) => !scenePrompt(undefined).includes(name))).toEqual([]);
+      expect(names.filter((name) => !repairPrompt("", "", undefined).includes(name))).toEqual([]);
     });
   });
 

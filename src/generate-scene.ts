@@ -5,6 +5,7 @@ import type { Readable } from "node:stream";
 import { z } from "zod";
 import { createClaudeStreamReader } from "./claude-stream.ts";
 import type { ReportProgress } from "./generation.ts";
+import type { Subject } from "./saved-scenes.ts";
 import { repairPrompt, scenePrompt } from "./scene-prompt.ts";
 
 const sceneSchema = z.object({ code: z.string().min(1) });
@@ -106,8 +107,13 @@ const requestScene = async (
   return response.data.structured_output.code;
 };
 
-export const generateScene = (directory: string, report: ReportProgress): Promise<string> =>
-  requestScene(directory, scenePrompt, report);
+export const generateScene = (
+  { directory, question }: Subject,
+  report: ReportProgress,
+): Promise<string> => requestScene(directory, scenePrompt(question), report);
 
-export const repairScene = (directory: string, code: string, error: string): Promise<string> =>
-  requestScene(directory, repairPrompt(code, error), () => {});
+export const repairScene = (
+  { directory, question }: Subject,
+  code: string,
+  error: string,
+): Promise<string> => requestScene(directory, repairPrompt(code, error, question), () => {});
