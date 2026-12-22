@@ -1,13 +1,11 @@
+import { createDrafts } from "./drafts.js";
+
 const heading = document.querySelector("h1");
 const timer = document.querySelector('[role="timer"]');
 const alert = document.querySelector('[role="alert"]');
 const activity = document.querySelector(".activity");
 const activityList = activity.querySelector("ul");
-const codePanel = document.querySelector("section");
-const lineCount = codePanel.querySelector("p");
-const codeBlock = codePanel.querySelector("pre");
-const code = document.createTextNode("");
-codeBlock.append(code);
+const drafts = createDrafts(document.querySelector("section"));
 
 const keepEndInView = (element, change) => {
   const atEnd = element.scrollHeight - element.scrollTop - element.clientHeight < 40;
@@ -26,11 +24,6 @@ const createActivity = ({ kind, text }) => {
   target.textContent = text;
   item.append(kind === "read" ? "Read " : "Searched ", target);
   return item;
-};
-
-const showLineCount = () => {
-  const lines = code.data.split("\n").length;
-  lineCount.textContent = lines === 1 ? "1 line" : `${lines} lines`;
 };
 
 let headingText = heading.textContent;
@@ -52,7 +45,7 @@ const handlers = {
   started: ({ elapsedSeconds }) => {
     startedAt = performance.now() - elapsedSeconds * 1000;
     activityList.replaceChildren();
-    codePanel.hidden = true;
+    drafts.clear();
     setHeading("Claude is starting");
   },
   thinking: () => setHeading("Claude is thinking"),
@@ -61,15 +54,10 @@ const handlers = {
     keepEndInView(activity, () => activityList.append(createActivity(event)));
   },
   "code-started": () => {
-    setHeading("Claude is writing the scene");
-    code.data = "";
-    codePanel.hidden = false;
-    showLineCount();
+    setHeading("Claude is building the scene");
+    drafts.clear();
   },
-  code: ({ text }) => {
-    keepEndInView(codeBlock, () => code.appendData(text));
-    showLineCount();
-  },
+  draft: ({ version }) => drafts.show(version),
   ready: () => {
     events.close();
     window.location.reload();

@@ -37,10 +37,14 @@ const readProgressPage = (): Promise<Buffer> =>
 
 const readContent = async (
   pathname: string,
-  scene: RepairableScene | undefined,
+  { scene, generation }: Site,
 ): Promise<Content | undefined> => {
   const current = scene?.current();
   if (pathname === "/scene.js") return current && { type: javascript, body: current.code };
+  if (pathname === "/draft.js") {
+    const draft = generation?.draft();
+    return draft === undefined ? undefined : { type: javascript, body: draft };
+  }
   if (pathname === "/")
     return {
       type: html,
@@ -89,7 +93,7 @@ const serve = async (site: Site): Promise<{ server: Server; url: string }> => {
       generation.follow(response);
       return;
     }
-    const content = await readContent(pathname, scene).catch(() => undefined);
+    const content = await readContent(pathname, site).catch(() => undefined);
     if (content === undefined) {
       response.writeHead(404).end();
       return;
