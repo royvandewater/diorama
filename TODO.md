@@ -13,5 +13,5 @@ Steps are in build order. The app works after every step.
 Claude writes less code per scene, and scenes share common interactions. Saved scenes keep working.
 
 - [x] **Build scenes from a shared kit**: Claude gets reusable low-level pieces for what scenes keep rewriting: shapes and materials, paths with things moving along them, and text surfaces such as screens and signs. Using them is optional and raw Three.js stays available, so that scenes do not start to look alike. Compare generation time and code size before and after.
-- [ ] **Describe a flow once and play it anywhere**: A scene describes a message or item going from one part to another once, then uses it in walkthrough steps, buttons, and looping motion.
+- [x] **Describe a flow once and play it anywhere**: A scene describes a message or item going from one part to another once, then uses it in walkthrough steps, buttons, and looping motion.
 - [ ] **Walk through the main flow in every scene**: Every scene has at least one walkthrough that follows the project's main flow step by step. Each step zooms in on the relevant parts, plays the animation, and explains what is happening in a short paragraph, with buttons for the next and previous steps.
