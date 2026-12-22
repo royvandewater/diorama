@@ -11,7 +11,7 @@ pnpm install
 ./src/cli.ts <directory>
 ```
 
-The first run on a directory generates its scene, which takes a few minutes, and saves it in `~/Projects/diorama-scenes`. Open the printed URL right away to watch what Claude reads and builds. The scene appears there when it is ready. Later runs reopen the saved scene. Add `--regenerate` to replace it with a new one.
+The first run on a directory generates its scene, which takes a few minutes, and saves it in `~/Projects/diorama-scenes`. Open the printed URL right away to see what Claude reads and to watch the scene grow part by part while Claude writes it. The interactions work when the scene is complete. Later runs reopen the saved scene. Add `--regenerate` to replace it with a new one.
 
 To get a scene that answers a question about the project, add the question in quotes:
 
@@ -44,7 +44,7 @@ Run `pnpm link --global` to get the `diorama` command. The tests use an installe
 - **A scene designed for each service:** Claude writes the Three.js code itself and is free to choose the visual form, whether that is an architecture map, a working machine, or something else.
 - **Interactions that fit the service:** beyond orbiting and zooming, each scene offers what makes sense for its subject, such as inspecting parts, playing flows step by step, or a guided tour.
 - **Automatic repair:** when a generated scene fails to load or run, the error goes back to Claude to fix.
-- **Live progress:** the URL opens right away and shows what Claude is reading and building until the scene is ready.
+- **Live progress:** the URL opens right away and shows what Claude is reading, then the scene as it is being built, until it is ready.
 - **Saved scenes:** scenes are kept in `~/Projects/diorama-scenes`, keyed by project path, so they reopen instantly and the analyzed project is left untouched.
 
 ## Planned stack
