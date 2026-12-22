@@ -12,6 +12,7 @@
     "format": "oxfmt --write ."
   },
   "dependencies": {
+    "rolldown": "1.5.1",
     "three": "^0.187.0",
     "zod": "^4.6.7"
   },

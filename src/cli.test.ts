@@ -11,6 +11,8 @@ const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const fakeClaudeDirectory = fileURLToPath(new URL("./test/bin", import.meta.url));
 const fakeClaudePath = [fakeClaudeDirectory, process.env.PATH].join(delimiter);
 
+const usage = "Usage: diorama [--regenerate | --export <file>] <directory>\n";
+
 let home: string;
 
 beforeEach(async () => {
@@ -77,7 +79,7 @@ describe("diorama", () => {
     });
 
     it("prints its usage", () => {
-      expect(result.stderr).toBe("Usage: diorama [--regenerate] <directory>\n");
+      expect(result.stderr).toBe(usage);
     });
 
     it("exits with status 2", () => {
@@ -93,11 +95,45 @@ describe("diorama", () => {
     });
 
     it("prints its usage", () => {
-      expect(result.stderr).toContain("Usage: diorama [--regenerate] <directory>\n");
+      expect(result.stderr).toContain(usage);
     });
 
     it("exits with status 2", () => {
       expect(result.status).toBe(2);
+    });
+  });
+
+  describe("when run with both --export and --regenerate", () => {
+    let result: Result;
+
+    beforeEach(async () => {
+      result = await run(["--regenerate", "--export", join(home, "page.html"), tmpdir()]);
+    });
+
+    it("prints its usage", () => {
+      expect(result.stderr).toBe(usage);
+    });
+
+    it("exits with status 2", () => {
+      expect(result.status).toBe(2);
+    });
+  });
+
+  describe("when exporting a project without a scene", () => {
+    let result: Result;
+
+    beforeEach(async () => {
+      result = await run(["--export", join(home, "page.html"), tmpdir()]);
+    });
+
+    it("asks to generate the scene first", () => {
+      expect(result.stderr).toBe(
+        `diorama: ${tmpdir()} has no saved scene. Run diorama on it first.\n`,
+      );
+    });
+
+    it("exits with status 1", () => {
+      expect(result.status).toBe(1);
     });
   });
 
@@ -242,6 +278,32 @@ describe("diorama", () => {
 
       it("saves the new scene for the next run", async () => {
         expect(await servedScene([project])).toBe(newCode);
+      });
+    });
+
+    describe("and diorama runs on it with --export", () => {
+      let file: string;
+      let result: Result;
+
+      beforeEach(async () => {
+        file = join(home, "page.html");
+        result = await run(["--export", file, project], {
+          FAKE_CLAUDE_ERROR: "Claude was asked again",
+        });
+      });
+
+      it("writes a page named after the project", async () => {
+        expect(await readFile(file, "utf8")).toContain(
+          `<title>${basename(project)} diorama</title>`,
+        );
+      });
+
+      it("prints the file's path", () => {
+        expect(result.stdout).toBe(`${file}\n`);
+      });
+
+      it("exits with status 0", () => {
+        expect(result.status).toBe(0);
       });
     });
 
