@@ -1,7 +1,7 @@
 const sceneContract = `Return the scene as the source of one JavaScript ES module in the "code" field, with no Markdown fences. The module has this shape:
 
 export default function buildScene({
-  THREE, scene, camera, controls, addLabel, describePart, addWalkthrough, addButton,
+  THREE, scene, camera, controls, addLabel, describePart, addWalkthrough, addButton, kit,
 }) {
   // build the scene
   return (elapsedSeconds, deltaSeconds) => {
@@ -24,6 +24,28 @@ What the viewer passes in:
   - animate(secondsInStep, deltaSeconds): called every frame during the step. Loop short motions so that they can still be seen after the text is read.
 - addButton(text, onPress): adds a button for anything else the user can do, such as switching between two modes or making a part fail. It returns the button element, and you can set its textContent when its meaning changes.
 
+- kit: short ways to write what most scenes need, described below.
+
+The kit:
+It saves code, and it has no look of its own. Using it is optional, piece by piece: mix it freely with your own THREE code, and write your own geometry wherever that gives this project a form of its own. Everything it returns is an ordinary THREE object that you can change. Positions, sizes, and points are arrays of numbers, not THREE.Vector3. parent is the scene or any Object3D, and position is the center, relative to the parent, default [0, 0, 0]. Wherever it takes a color, it also takes a material. Shapes with the same color share one material, so create your own with kit.material for anything whose color, glow, or opacity will change. Shapes cast and receive shadows, share geometries of equal size, and have a scale of 1.
+- kit.lights({ reach, from, sun, sunIntensity, sky, ground, skyIntensity }): adds a sun with shadows and a sky light. reach is the distance from the origin to the farthest part, and is required. from is the direction [x, y, z] of the sun. sun, sky, and ground are colors: choose them to suit the scene. Intensities are 2.3 and 1.6 by default. Returns { sun, sky }.
+- kit.material(color, { glow, ...settings }): a MeshStandardMaterial. glow makes it shine in its own color with that intensity, and settings are any MeshStandardMaterial parameters.
+- kit.paint(material, color, glow): changes the color of a glowing material, and its glow if given.
+- kit.group(parent, position): an empty THREE.Group.
+- kit.box(parent, [width, height, depth], color, position, { round }): round is the radius of its upright edges, for slabs, islands, and tiles.
+- kit.cylinder(parent, [topRadius, bottomRadius, height], color, position, { sides }): also makes cones, posts, discs, and, with few sides, prisms and pyramids.
+- kit.sphere(parent, radius, color, position).
+- kit.mesh(parent, geometry, color, position): any other THREE geometry.
+- kit.path(points, { corner, curved }): a route through [x, y, z] points. It is straight between them with corners rounded by the radius corner, default 0.4, or one smooth curve with curved: true. It returns a path with:
+  - path.draw(parent, color, { width, flat, arrow }): shows it as a tube, or as a flat strip for roads and belts with flat: true. arrow: true adds an arrowhead at the end. width is 0.2 by default. Returns a Group.
+  - path.place(object, fraction, { turn }): puts an object at a fraction from 0 to 1 of the length, in the coordinates of the points. turn: true points its +z side along the path. Call it from animate to move something once or step by step.
+  - path.stream(parent, object, { count, seconds, turn }): keeps count evenly spaced copies of the object moving from start to end, each taking that many seconds, without any code in animate. The object itself is taken out of the scene. Returns a Group: set its visible to false to stop and hide the stream.
+  - path.length and path.curve: its length and its THREE.Curve.
+- kit.surface(parent, [width, height], { position, lines, background, color, textSize, font, align, twoSided }): a flat surface with text, for screens, signs, plates, and printed pages. It faces +z: rotate it to face elsewhere. It returns a Mesh with two more functions:
+  - surface.write(lines): replaces the text. Each line is a string or { text, color, size, bold }. Long lines wrap, and the text shrinks if it does not all fit. textSize and size are heights in scene units. Text starts at the top left, or is centered both ways with align: "center". Writing the same lines again costs nothing, so it is safe in animate.
+  - surface.draw((context, width, height) => { ... }): draws anything else on its canvas, such as a chart or an interface, with sizes in pixels. The longest side is 1024 pixels. It redraws on every call, so call it only when something changed.
+For motion, THREE.MathUtils already has clamp, lerp, and smoothstep(time, start, end), which gives an eased 0 to 1 between two times.
+
 The viewer creates the renderer with antialiasing and shadow maps enabled, handles resizing, and runs the render loop.
 
 Requirements:
@@ -33,8 +55,8 @@ Requirements:
 - Offer the interactions that help someone understand this particular project, and leave out the ones that do not. Describe the parts if they stand for code someone may want to look up. Add a walkthrough if order matters, such as the path of a request, or if the scene needs a guide. Add a button if the project has a state or choice worth trying out.
 - While a walkthrough runs, stop or dim any constant motion that would distract from the current step.
 - The viewer has its own buttons in the top left corner, part details on the right, and walkthrough text at the bottom. Do not build your own versions of these, and do not add your own pointer or keyboard listeners.
-- Use plain JavaScript with no imports, no network requests, and no external textures, fonts, or models. Build everything from THREE geometry and materials.
-- Do not touch the DOM, except to create an off-screen canvas for a texture and to set the text of buttons from addButton.
+- Use plain JavaScript with no imports, no network requests, and no external textures, fonts, or models. Build everything from the kit and from THREE geometry and materials.
+- Do not touch the DOM, except to create an off-screen canvas for a texture that kit.surface cannot make, and to set the text of buttons from addButton.
 - Use motion only where it shows something about how the project works, such as data moving between parts.
 - Keep it smooth on a laptop: reuse geometries and materials, and use InstancedMesh for many copies.
 - Check the code before returning it, including every walkthrough step and button. It has to run without errors the first time.

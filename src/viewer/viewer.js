@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { createCameraMoves } from "./camera-moves.js";
+import { createKit } from "./kit.js";
 import { createParts } from "./parts.js";
 import { createWalkthroughs } from "./walkthroughs.js";
 
@@ -52,6 +53,7 @@ const addButton = (text, onPress) => {
   return button;
 };
 
+const { kit, update: updateKit } = createKit(scene);
 const cameraMoves = createCameraMoves({ camera, controls });
 const walkthroughs = createWalkthroughs({ addButton, cameraMoves });
 
@@ -127,6 +129,7 @@ const animate = buildScene({
   describePart: parts.describePart,
   addWalkthrough: walkthroughs.addWalkthrough,
   addButton,
+  kit,
 });
 cameraMoves.rememberHome();
 resize();
@@ -134,6 +137,7 @@ resize();
 const timer = new THREE.Timer();
 renderer.setAnimationLoop((timestamp) => {
   timer.update(timestamp);
+  updateKit(timer.getDelta());
   animate?.(timer.getElapsed(), timer.getDelta());
   walkthroughs.update(timer.getDelta());
   cameraMoves.update(timer.getDelta());
